@@ -15,7 +15,7 @@ from sklearn.base import clone
 from sklearn.neighbors import NearestNeighbors
 from sklearn.utils import column_or_1d
 from sklearn.utils.multiclass import type_of_target
-from sklearn.utils.validation import _num_samples
+from sklearn.utils.validation import _num_samples, check_consistent_length
 from sklearn_compat.utils._dataframe import is_pandas_df
 from sklearn_compat.utils.validation import check_array
 
@@ -630,8 +630,9 @@ def _deprecate_positional_args(f):
     return inner_f
 
 
-def _check_X(X):
-    """Check X and do not check it if a dataframe."""
+def _check_X(X, y):
+    """Check the sample count against y and validate X, preserving dataframes."""
+    check_consistent_length(X, y)
     n_samples = _num_samples(X)
     if n_samples < 1:
         raise ValueError(

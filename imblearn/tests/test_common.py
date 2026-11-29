@@ -15,7 +15,7 @@ from sklearn_compat.utils.estimator_checks import (
     parametrize_with_checks as parametrize_with_checks_sklearn,
 )
 
-from imblearn.over_sampling import RandomOverSampler
+from imblearn.over_sampling import SMOTENC, RandomOverSampler
 from imblearn.under_sampling import RandomUnderSampler
 from imblearn.utils._test_common.instance_generator import (
     _get_check_estimator_ids,
@@ -70,6 +70,25 @@ def test_check_param_validation(estimator):
     name = estimator.__class__.__name__
     _set_checking_parameters(estimator)
     check_param_validation(name, estimator)
+
+
+@pytest.mark.parametrize(
+    "sampler",
+    [
+        RandomOverSampler(random_state=0),
+        RandomUnderSampler(random_state=0),
+        SMOTENC(categorical_features=[1], k_neighbors=1, random_state=0),
+    ],
+    ids=_get_check_estimator_ids,
+)
+@pytest.mark.parametrize("method", ["fit", "fit_resample"])
+@pytest.mark.parametrize("n_samples", [5, 7])
+def test_sampler_inconsistent_lengths(sampler, method, n_samples):
+    X = np.arange(n_samples * 2).reshape(n_samples, 2)
+    y = [0, 0, 1, 1, 1, 1]
+
+    with pytest.raises(ValueError, match="inconsistent numbers of samples"):
+        getattr(sampler, method)(X, y)
 
 
 @pytest.mark.parametrize("Sampler", [RandomOverSampler, RandomUnderSampler])
