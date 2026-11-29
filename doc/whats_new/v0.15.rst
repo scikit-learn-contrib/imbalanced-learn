@@ -11,6 +11,11 @@ Changelog
 Bug fixes
 .........
 
+- :class:`~imblearn.over_sampling.RandomOverSampler`,
+  :class:`~imblearn.under_sampling.RandomUnderSampler` and
+  :class:`~imblearn.over_sampling.SMOTENC` now raise a ``ValueError`` when
+  ``X`` and ``y`` have different numbers of samples.
+
 Enhancements
 ............
 

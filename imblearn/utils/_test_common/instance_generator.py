@@ -208,7 +208,6 @@ PER_ESTIMATOR_XFAIL_CHECKS = {
         "check_samplers_fit_resample": "FIXME",
     },
     Pipeline: {
-        "check_classifiers_train": "FIXME",
         "check_supervised_y_2d": "FIXME",
         "check_dont_overwrite_parameters": (
             "Pipeline changes the `steps` parameter, which it shouldn't. "
