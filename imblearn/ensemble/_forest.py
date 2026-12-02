@@ -15,7 +15,7 @@ from sklearn.base import clone, is_classifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.ensemble._base import _set_random_states
 from sklearn.ensemble._forest import (
-    _generate_unsampled_indices,
+    _generate_sample_indices,
     _get_n_samples_bootstrap,
     _parallel_build_trees,
 )
@@ -722,7 +722,12 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
                     "supported: continuous, continuous-multioutput, binary, "
                     "multiclass, multilabel-indicator."
                 )
-            self._set_oob_score_and_attributes(X, y_encoded)
+            self._set_oob_score_and_attributes(
+                X,
+                y_encoded,
+                sample_weight=sample_weight,
+                n_samples_bootstrap=n_samples_bootstrap,
+            )
 
         # Decapsulate classes_ attributes
         if hasattr(self, "classes_") and self.n_outputs_ == 1:
@@ -731,7 +736,9 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
 
         return self
 
-    def _set_oob_score_and_attributes(self, X, y):
+    def _set_oob_score_and_attributes(
+        self, X, y, *, sample_weight=None, n_samples_bootstrap=None
+    ):
         """Compute and set the OOB score and attributes.
 
         Parameters
@@ -740,8 +747,16 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
             The data matrix.
         y : ndarray of shape (n_samples, n_outputs)
             The target matrix.
+        sample_weight : ndarray of shape (n_samples,), default=None
+            The effective sample weights (including `class_weight`) used to
+            draw the bootstrap samples in `fit`.
+        n_samples_bootstrap : int, default=None
+            The number of bootstrap samples computed in `fit`, before being
+            capped by the number of resampled samples of each tree.
         """
-        self.oob_decision_function_ = self._compute_oob_predictions(X, y)
+        self.oob_decision_function_ = self._compute_oob_predictions(
+            X, y, sample_weight=sample_weight, n_samples_bootstrap=n_samples_bootstrap
+        )
         if self.oob_decision_function_.shape[-1] == 1:
             # drop the n_outputs axis if there is a single output
             self.oob_decision_function_ = self.oob_decision_function_.squeeze(axis=-1)
@@ -751,7 +766,9 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
             y, np.argmax(self.oob_decision_function_, axis=1)
         )
 
-    def _compute_oob_predictions(self, X, y):
+    def _compute_oob_predictions(
+        self, X, y, *, sample_weight=None, n_samples_bootstrap=None
+    ):
         """Compute and set the OOB score.
 
         Parameters
@@ -760,6 +777,13 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
             The data matrix.
         y : ndarray of shape (n_samples, n_outputs)
             The target matrix.
+        sample_weight : ndarray of shape (n_samples,), default=None
+            The effective sample weights (including `class_weight`) used to
+            draw the bootstrap samples in `fit`.
+        n_samples_bootstrap : int, default=None
+            The number of bootstrap samples computed in `fit`, before being
+            capped by the number of resampled samples of each tree. If None,
+            the number of resampled samples of each tree is used.
 
         Returns
         -------
@@ -789,36 +813,37 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
         n_oob_pred = np.zeros((n_samples, n_outputs), dtype=np.int64)
 
         for sampler, estimator in zip(self.samplers_, self.estimators_):
-            X_resample = X[sampler.sample_indices_]
-            y_resample = y[sampler.sample_indices_]
+            rows = sampler.sample_indices_
+            n_sample_subset = rows.shape[0]
 
-            n_sample_subset = y_resample.shape[0]
-            if sklearn_version >= parse_version("1.9"):
-                n_samples_bootstrap = _get_n_samples_bootstrap(
-                    n_sample_subset, self.max_samples, sample_weight=None
-                )
+            # Replay the exact bootstrap drawn in `_local_parallel_build_trees`:
+            # same number of samples and same per-tree sample weights.
+            if n_samples_bootstrap is None:
+                n_samples_bootstrap_tree = n_sample_subset
             else:
-                n_samples_bootstrap = _get_n_samples_bootstrap(
-                    n_sample_subset, self.max_samples
-                )
+                n_samples_bootstrap_tree = min(n_samples_bootstrap, n_sample_subset)
 
             if sklearn_version >= parse_version("1.9"):
-                unsampled_indices = _generate_unsampled_indices(
+                if sample_weight is not None:
+                    sample_weight_tree = _safe_indexing(sample_weight, rows)
+                else:
+                    sample_weight_tree = None
+                sampled_indices = _generate_sample_indices(
                     estimator.random_state,
                     n_sample_subset,
-                    n_samples_bootstrap,
-                    sample_weight=None,
+                    n_samples_bootstrap_tree,
+                    sample_weight=sample_weight_tree,
                 )
             else:
-                unsampled_indices = _generate_unsampled_indices(
-                    estimator.random_state, n_sample_subset, n_samples_bootstrap
+                sampled_indices = _generate_sample_indices(
+                    estimator.random_state, n_sample_subset, n_samples_bootstrap_tree
                 )
 
-            y_pred = self._get_oob_predictions(
-                estimator, X_resample[unsampled_indices, :]
-            )
-
-            indices = sampler.sample_indices_[unsampled_indices]
+            # A row is in-bag if any of its resampled copies trained the tree.
+            indices = np.setdiff1d(rows, rows[sampled_indices])
+            if indices.size == 0:
+                continue
+            y_pred = self._get_oob_predictions(estimator, X[indices, :])
             oob_pred[indices, ...] += y_pred
             n_oob_pred[indices, :] += 1
 
