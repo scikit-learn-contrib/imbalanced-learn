@@ -15,7 +15,7 @@ from sklearn.base import clone, is_classifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.ensemble._base import _set_random_states
 from sklearn.ensemble._forest import (
-    _generate_unsampled_indices,
+    _generate_sample_indices,
     _get_n_samples_bootstrap,
     _parallel_build_trees,
 )
@@ -813,8 +813,8 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
         n_oob_pred = np.zeros((n_samples, n_outputs), dtype=np.int64)
 
         for sampler, estimator in zip(self.samplers_, self.estimators_):
-            X_resample = X[sampler.sample_indices_]
-            n_sample_subset = sampler.sample_indices_.shape[0]
+            rows = sampler.sample_indices_
+            n_sample_subset = rows.shape[0]
 
             # Replay the exact bootstrap drawn in `_local_parallel_build_trees`:
             # same number of samples and same per-tree sample weights.
@@ -825,27 +825,25 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
 
             if sklearn_version >= parse_version("1.9"):
                 if sample_weight is not None:
-                    sample_weight_tree = _safe_indexing(
-                        sample_weight, sampler.sample_indices_
-                    )
+                    sample_weight_tree = _safe_indexing(sample_weight, rows)
                 else:
                     sample_weight_tree = None
-                unsampled_indices = _generate_unsampled_indices(
+                sampled_indices = _generate_sample_indices(
                     estimator.random_state,
                     n_sample_subset,
                     n_samples_bootstrap_tree,
                     sample_weight=sample_weight_tree,
                 )
             else:
-                unsampled_indices = _generate_unsampled_indices(
+                sampled_indices = _generate_sample_indices(
                     estimator.random_state, n_sample_subset, n_samples_bootstrap_tree
                 )
 
-            y_pred = self._get_oob_predictions(
-                estimator, X_resample[unsampled_indices, :]
-            )
-
-            indices = sampler.sample_indices_[unsampled_indices]
+            # A row is in-bag if any of its resampled copies trained the tree.
+            indices = np.setdiff1d(rows, rows[sampled_indices])
+            if indices.size == 0:
+                continue
+            y_pred = self._get_oob_predictions(estimator, X[indices, :])
             oob_pred[indices, ...] += y_pred
             n_oob_pred[indices, :] += 1
 

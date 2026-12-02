@@ -268,6 +268,28 @@ def test_balanced_random_forest_oob_matches_in_bag_samples(weights, max_samples,
     assert oob_samples.size == resampled_samples.size - n_in_bag
 
 
+@pytest.mark.parametrize("replacement", [False, True])
+def test_balanced_random_forest_oob_original_rows(replacement):
+    X, y = make_classification(
+        n_samples=200, n_features=4, weights=[0.9, 0.1], random_state=1
+    )
+    brf = BalancedRandomForestClassifier(
+        n_estimators=1,
+        bootstrap=True,
+        oob_score=True,
+        replacement=replacement,
+        random_state=0,
+    )
+    with pytest.warns(UserWarning, match="Some inputs do not have OOB scores"):
+        brf.fit(X, y)
+
+    rows = brf.samplers_[0].sample_indices_
+    rng = np.random.RandomState(brf.estimators_[0].random_state)
+    draws = rng.randint(len(rows), size=len(rows))
+    expected = sorted(set(rows) - set(rows[draws]))
+    assert_array_equal(np.flatnonzero(brf.oob_decision_function_.sum(axis=1)), expected)
+
+
 @pytest.mark.parametrize(
     "sample_weight, class_weight",
     [("ones", None), ("random", None), (None, "balanced")],
