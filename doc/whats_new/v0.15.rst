@@ -11,6 +11,11 @@ Changelog
 Bug fixes
 .........
 
+- Reduce memory usage in :class:`~imblearn.over_sampling.SMOTENC` by counting
+  categorical neighbor votes in sparse matrices. When every category's vote is
+  numerically tied with zero, a fixed random seed may select different categories.
+  :issue:`771` by :user:`Boulea7 <Boulea7>`.
+
 Enhancements
 ............
 
