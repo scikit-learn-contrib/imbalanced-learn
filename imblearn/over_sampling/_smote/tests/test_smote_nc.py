@@ -261,6 +261,56 @@ def test_smote_nc_with_null_median_std():
     assert smote.median_std_ == {"class_2": 0.0, "class_3": 0.0}
 
 
+@pytest.mark.parametrize("scale", [1.0, 0.0, 1e-12])
+def test_smotenc_sparse_categorical_votes(monkeypatch, scale):
+    n_minority, n_majority = 12, 36
+    categories = np.arange(n_minority + n_majority)
+    X = sparse.csr_matrix(np.column_stack((categories, categories * scale)))
+    y = np.r_[np.ones(n_minority), np.zeros(n_majority)]
+
+    toarray = sparse.csr_matrix.toarray
+
+    def check_toarray(matrix, *args, **kwargs):
+        # A class-wide one-hot array has one column per observed category.
+        assert not (
+            n_minority <= matrix.shape[0] <= n_majority - n_minority
+            and matrix.shape[1] >= len(categories)
+        )
+        return toarray(matrix, *args, **kwargs)
+
+    monkeypatch.setattr(sparse.csr_matrix, "toarray", check_toarray)
+    smote = SMOTENC(categorical_features=[0], k_neighbors=3, random_state=0)
+    X_res, y_res = smote.fit_resample(X, y)
+    assert sparse.issparse(X_res)
+    assert_array_equal(y_res[len(y) :], np.ones(n_majority - n_minority))
+    new_categories = X_res[len(y) :, 0].toarray().ravel()
+    if scale == 1e-12:
+        # The vote weights are close enough to zero that all categories tie.
+        assert np.any(new_categories >= n_minority)
+        assert np.isin(new_categories, categories).all()
+    else:
+        assert np.isin(new_categories, categories[:n_minority]).all()
+
+
+def test_smotenc_neighbor_vote_ties():
+    # With three neighbors, each minority sample votes on all other minority
+    # samples. The first feature has both modes and ties; the second only ties.
+    X = np.column_stack(
+        (
+            [1.0, 4.0, 6.0, 9.0] + list(range(10, 22)),
+            [0, 0, 1, 2] + [3] * 12,
+            [4, 5, 6, 7] + [8] * 12,
+        )
+    )
+    y = [1] * 4 + [0] * 12
+    smote = SMOTENC(categorical_features=[1, 2], k_neighbors=3, random_state=0)
+    X_res, _ = smote.fit_resample(X, y)
+    assert_array_equal(
+        X_res[len(y) :, 1:],
+        [[1, 7], [1, 5], [0, 7], [0, 5], [0, 4], [0, 5], [0, 6], [1, 6]],
+    )
+
+
 def test_smotenc_categorical_encoder():
     """Check that we can pass our own categorical encoder."""
 

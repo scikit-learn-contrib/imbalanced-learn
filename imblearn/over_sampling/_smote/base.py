@@ -663,7 +663,7 @@ class SMOTENC(SMOTE):
                 # This variable will be used when generating data
                 self._X_categorical_minority_encoded = X_class[
                     :, self.continuous_features_.size :
-                ].toarray()
+                ]
 
             # we can replace the 1 entries of the categorical features with the
             # median of the standard deviation. It will ensure that whenever
@@ -725,49 +725,67 @@ class SMOTENC(SMOTE):
         return X_resampled, y_resampled
 
     def _generate_samples(self, X, nn_data, nn_num, rows, cols, steps, y_type, y=None):
-        """Generate a synthetic sample with an additional steps for the
-        categorical features.
-
-        Each new sample is generated the same way than in SMOTE. However, the
-        categorical features are mapped to the most frequent nearest neighbors
-        of the majority class.
-        """
+        """Interpolate continuous features and vote on categories among neighbors."""
         rng = check_random_state(self.random_state)
-        X_new = super()._generate_samples(X, nn_data, nn_num, rows, cols, steps)
-        # change in sparsity structure more efficient with LIL than CSR
-        X_new = X_new.tolil() if sparse.issparse(X_new) else X_new
+        n_continuous = self.continuous_features_.size
+        X_new = super()._generate_samples(
+            X[:, :n_continuous], nn_data[:, :n_continuous], nn_num, rows, cols, steps
+        )
 
-        # convert to dense array since scipy.sparse doesn't handle 3D
-        nn_data = nn_data.toarray() if sparse.issparse(nn_data) else nn_data
-
-        # In the case that the median std was equal to zeros, we have to
-        # create non-null entry based on the encoded of OHE
         if math.isclose(self.median_std_[y_type], 0):
-            nn_data[:, self.continuous_features_.size :] = (
-                self._X_categorical_minority_encoded
+            categorical = self._X_categorical_minority_encoded
+        else:
+            categorical = nn_data[:, n_continuous:]
+
+        # Each generated row receives one vote from each of its nearest neighbors.
+        neighbors = nn_num[rows]
+        # Match NumPy's sum accumulator for integer and floating-point encodings.
+        vote_dtype = np.empty(0, dtype=categorical.dtype).sum().dtype
+        neighbor_graph = sparse.csr_matrix(
+            (
+                np.ones(neighbors.size, dtype=vote_dtype),
+                neighbors.ravel(),
+                np.arange(0, neighbors.size + 1, neighbors.shape[1]),
+            ),
+            shape=(len(rows), categorical.shape[0]),
+        )
+        votes = neighbor_graph @ categorical
+        votes.sort_indices()  # preserve row-major order when breaking ties
+
+        selected = []
+        start = 0
+        for categories in self.categorical_encoder_.categories_:
+            end = start + len(categories)
+            counts = votes[:, start:end].tocoo()
+            maxima = counts.max(axis=1).toarray().ravel()
+            chosen = np.empty(len(rows), dtype=np.intp)
+            zero_tied = np.isclose(0, maxima)
+            if zero_tied.any():
+                # With tiny or zero weights every category ties, even implicit
+                # zeros. Draw uniformly without enumerating all categories.
+                chosen[zero_tied] = rng.randint(len(categories), size=zero_tied.sum())
+
+            is_max = (
+                np.isclose(counts.data, maxima[counts.row]) & ~zero_tied[counts.row]
             )
-
-        all_neighbors = nn_data[nn_num[rows]]
-
-        categories_size = [self.continuous_features_.size] + [
-            cat.size for cat in self.categorical_encoder_.categories_
-        ]
-
-        for start_idx, end_idx in zip(
-            np.cumsum(categories_size)[:-1], np.cumsum(categories_size)[1:]
-        ):
-            col_maxs = all_neighbors[:, :, start_idx:end_idx].sum(axis=1)
-            # tie breaking argmax
-            is_max = np.isclose(col_maxs, col_maxs.max(axis=1, keepdims=True))
-            max_idxs = rng.permutation(np.argwhere(is_max))
+            max_idxs = rng.permutation(
+                np.column_stack((counts.row[is_max], counts.col[is_max]))
+            )
             xs, idx_sels = np.unique(max_idxs[:, 0], return_index=True)
-            col_sels = max_idxs[idx_sels, 1]
+            chosen[xs] = max_idxs[idx_sels, 1]
+            selected.append(chosen + start)
+            start = end
 
-            ys = start_idx + col_sels
-            X_new[:, start_idx:end_idx] = 0
-            X_new[xs, ys] = 1
-
-        return X_new
+        cols = np.column_stack(selected).ravel()
+        X_categorical = sparse.csr_matrix(
+            (
+                np.ones(cols.size, dtype=X_new.dtype),
+                cols,
+                np.arange(0, cols.size + 1, len(selected)),
+            ),
+            shape=(len(rows), start),
+        )
+        return sparse.hstack((X_new, X_categorical), format="csr")
 
     def _more_tags(self):
         return {"X_types": ["2darray", "dataframe", "string"]}
