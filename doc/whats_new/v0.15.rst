@@ -11,6 +11,14 @@ Changelog
 Bug fixes
 .........
 
+- Fix :class:`~imblearn.over_sampling.ADASYN` raising a ``ValueError`` (or
+  silently generating a number of samples different from the requested one)
+  when ``sampling_strategy`` asks for few samples: the per-sample shares were
+  rounded independently and could all round to zero. The samples are now
+  allocated with the largest remainder method so that the requested number
+  of samples is always generated.
+  :issue:`1245`
+
 Enhancements
 ............
 

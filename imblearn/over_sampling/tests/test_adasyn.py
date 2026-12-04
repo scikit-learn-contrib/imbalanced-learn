@@ -4,6 +4,8 @@
 # License: MIT
 
 import numpy as np
+import pytest
+from sklearn.datasets import make_classification
 from sklearn.neighbors import NearestNeighbors
 from sklearn.utils._testing import assert_allclose, assert_array_equal
 
@@ -80,6 +82,32 @@ def test_ada_fit_resample():
     )
     assert_allclose(X_resampled, X_gt, rtol=R_TOL)
     assert_array_equal(y_resampled, y_gt)
+
+
+@pytest.mark.parametrize("extra", [1, 2, 3, 5, 10])
+def test_ada_fit_resample_small_sampling_strategy(extra):
+    """Check that a small `sampling_strategy` request is generated exactly.
+
+    Non-regression test for:
+    https://github.com/scikit-learn-contrib/imbalanced-learn/issues/1245
+
+    When the number of samples to generate is small compared to the number
+    of minority samples, rounding each share independently used to round
+    every share to 0 (raising a `ValueError`) or to generate a total
+    different from the requested one.
+    """
+    X, y = make_classification(
+        n_samples=120,
+        n_classes=3,
+        n_informative=5,
+        n_redundant=0,
+        weights=[0.5, 0.3, 0.2],
+        random_state=RND_SEED,
+    )
+    n_target = np.sum(y == 1) + extra
+    ada = ADASYN(sampling_strategy={1: n_target}, random_state=RND_SEED)
+    _, y_resampled = ada.fit_resample(X, y)
+    assert np.sum(y_resampled == 1) == n_target
 
 
 def test_ada_fit_resample_nn_obj():
