@@ -111,7 +111,7 @@ the same manner::
   >>> clf_smote = LogisticRegression().fit(X_resampled, y_resampled)
   >>> X_resampled, y_resampled = ADASYN().fit_resample(X, y)
   >>> print(sorted(Counter(y_resampled).items()))
-  [(0, 4673), (1, 4662), (2, 4674)]
+  [(0, 4674), (1, 4674), (2, 4674)]
   >>> clf_adasyn = LogisticRegression().fit(X_resampled, y_resampled)
 
 The figure below illustrates the major difference of the different
