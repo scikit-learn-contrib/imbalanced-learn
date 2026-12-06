@@ -263,9 +263,6 @@ class KMeansSMOTE(BaseSMOTE):
                 valid_clusters.append(cluster_mask)
                 cluster_sparsities.append(self._find_cluster_sparsity(X_cluster_class))
 
-            cluster_sparsities = np.array(cluster_sparsities)
-            cluster_weights = cluster_sparsities / cluster_sparsities.sum()
-
             if not valid_clusters:
                 raise RuntimeError(
                     "No clusters found with sufficient samples of "
@@ -274,7 +271,20 @@ class KMeansSMOTE(BaseSMOTE):
                     "clusters."
                 )
 
-            for valid_cluster_idx, valid_cluster in enumerate(valid_clusters):
+            # Start with each cluster's whole share, then distribute the
+            # remaining samples to the largest fractional remainders.
+            sparsities = np.asarray(cluster_sparsities)
+            if not sparsities.any():
+                sparsities = np.ones(len(valid_clusters))
+            quotas = n_samples * (sparsities / sparsities.sum())
+            allocations = np.floor(quotas).astype(int)
+            remaining = n_samples - allocations.sum()
+            order = np.argsort(allocations - quotas, kind="stable")
+            allocations[order[:remaining]] += 1
+
+            for valid_cluster, cluster_n_samples in zip(valid_clusters, allocations):
+                if cluster_n_samples == 0:
+                    continue
                 X_cluster = _safe_indexing(X, valid_cluster)
                 y_cluster = _safe_indexing(y, valid_cluster)
 
@@ -286,10 +296,6 @@ class KMeansSMOTE(BaseSMOTE):
                 nns = self.nn_k_.kneighbors(X_cluster_class, return_distance=False)[
                     :, 1:
                 ]
-
-                cluster_n_samples = int(
-                    math.ceil(n_samples * cluster_weights[valid_cluster_idx])
-                )
 
                 X_new, y_new = self._make_samples(
                     X_cluster_class,

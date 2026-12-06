@@ -106,3 +106,24 @@ def test_sample_kmeans_density_estimation(density_exponent, cluster_balance_thre
         cluster_balance_threshold=cluster_balance_threshold,
     )
     smote.fit_resample(X, y)
+
+
+@pytest.mark.parametrize("n_new", [1, 3])
+@pytest.mark.parametrize("spread", [0, 1])
+def test_sample_kmeans_exact_cluster_allocation(n_new, spread):
+    # Two minority clusters of equal sparsity and one majority cluster.
+    offsets = np.arange(3) * spread
+    X = np.r_[offsets, 20 + offsets, 50 + np.arange(8)].reshape(-1, 1)
+    y = np.repeat([1, 0], [6, 8])
+    sampler = KMeansSMOTE(
+        sampling_strategy={1: 6 + n_new},
+        kmeans_estimator=KMeans(n_clusters=3, n_init=1, random_state=0),
+        k_neighbors=1,
+        random_state=0,
+    )
+    X_res, y_res = sampler.fit_resample(X, y)
+
+    assert_array_equal(np.bincount(y_res), [8, 6 + n_new])
+    new = X_res[len(X) :, 0]
+    per_cluster = [np.count_nonzero(new < 10), np.count_nonzero(new >= 10)]
+    assert sorted(per_cluster) == [n_new // 2, (n_new + 1) // 2]
