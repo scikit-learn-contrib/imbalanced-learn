@@ -36,6 +36,7 @@ pipeline
 import importlib
 import sys
 import types
+import warnings
 
 try:
     # This variable is injected in the __builtins__ by the build
@@ -88,8 +89,11 @@ else:
         def _load(self):
             """Load the module and insert it into the parent's globals."""
             # Import the target module and insert it into the parent's namespace
-            module = importlib.import_module(self.__name__)
-            self._parent_module_globals[self._local_name] = module
+            if self._warning:
+                        warnings.warn(self._warning, stacklevel=2)
+                        self._warning = None
+                        module = importlib.import_module(self.__name__)
+                        self._parent_module_globals[self._local_name] = module
 
             # Update this object's dict so that if someone keeps a reference to the
             #   LazyLoader, lookups are efficient (__getattr__ is only called on
