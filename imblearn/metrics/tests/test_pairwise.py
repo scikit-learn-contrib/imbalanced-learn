@@ -161,7 +161,7 @@ def test_value_difference_metric_missing_categories(data):
 
 
 def test_value_difference_value_unfitted(data):
-    # Check that we raise a NotFittedError when `fit` is not not called before
+    # Check that we raise a NotFittedError when `fit` is not called before
     # pairwise.
     X, y = data
 
@@ -170,3 +170,32 @@ def test_value_difference_value_unfitted(data):
 
     with pytest.raises(NotFittedError):
         ValueDifferenceMetric().pairwise(X_encoded)
+
+
+@pytest.mark.parametrize(
+    "input_name, n_features",
+    [
+        ("X", 3),
+        ("X", 1),
+        ("Y", 3),
+        ("Y", 1),
+    ],
+)
+def test_value_difference_metric_pairwise_invalid_n_features(
+    input_name, n_features
+):
+    """Check that pairwise raises an error for an invalid number of features."""
+    X_train = np.array(
+        [[0, 0], [0, 1], [1, 0], [1, 1]], dtype=np.int32
+    )
+    y = np.array([0, 0, 1, 1])
+
+    vdm = ValueDifferenceMetric().fit(X_train, y)
+
+    X_invalid = np.zeros((2, n_features), dtype=np.int32)
+
+    with pytest.raises(ValueError):
+        if input_name == "X":
+            vdm.pairwise(X_invalid)
+        else:
+            vdm.pairwise(X_train, Y=X_invalid)
