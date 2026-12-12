@@ -169,14 +169,13 @@ def sensitivity_specificity_support(
         y_true, y_pred, sample_weight=sample_weight
     )
     present_labels = unique_labels(y_true, y_pred)
+    missing_positive = average == "binary" and pos_label not in present_labels
 
     if average == "binary":
         if y_type == "binary":
-            # An all-negative fold still has well-defined true negatives.
-            if pos_label not in present_labels and len(present_labels) >= 2:
+            if missing_positive and len(present_labels) >= 2:
                 raise ValueError(
-                    f"pos_label={pos_label!r} is not a valid label:"
-                    f" {present_labels!r}"
+                    f"pos_label={pos_label!r} is not a valid label: {present_labels!r}"
                 )
             labels = [pos_label]
         else:
@@ -194,15 +193,6 @@ def sensitivity_specificity_support(
             UserWarning,
         )
 
-    if labels is None:
-        labels = present_labels
-        n_labels = None
-    else:
-        n_labels = len(labels)
-        labels = np.hstack(
-            [labels, np.setdiff1d(present_labels, labels, assume_unique=True)]
-        )
-
     # Calculate tp_sum, pred_sum, true_sum ###
 
     if y_type.startswith("multilabel"):
@@ -213,7 +203,26 @@ def sensitivity_specificity_support(
             "not meaningful outside multilabel "
             "classification. See the accuracy_score instead."
         )
+    elif missing_positive:
+        # All samples are true negatives. Encoding the absent label alongside
+        # the observed one can coerce distinct labels to the same value.
+        tp_sum = pred_sum = true_sum = np.zeros(1)
+        total = y_true.size
+        if sample_weight is not None:
+            # Only the ratio matters. Rescale before summing to avoid overflow.
+            scale = np.max(np.abs(sample_weight), initial=1.0)
+            total = np.sum(sample_weight / scale, dtype=float)
+        tn_sum = np.array([total])
     else:
+        if labels is None:
+            labels = present_labels
+            n_labels = None
+        else:
+            n_labels = len(labels)
+            labels = np.hstack(
+                [labels, np.setdiff1d(present_labels, labels, assume_unique=True)]
+            )
+
         le = LabelEncoder()
         le.fit(labels)
         y_true = le.transform(y_true)

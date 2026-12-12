@@ -112,24 +112,50 @@ def test_sensitivity_specificity_score_binary():
         assert spe == pytest.approx(0.88, rel=R_TOL)
 
 
+@pytest.mark.filterwarnings("error::sklearn.exceptions.UndefinedMetricWarning")
+def test_sensitivity_specificity_binary_all_positives():
+    y = [1, 1]
+    assert sensitivity_score(y, y) == 1.0
+    with pytest.warns(UndefinedMetricWarning, match="^Specificity is ill-defined"):
+        assert specificity_score(y, y) == 0.0
+
+
 @pytest.mark.parametrize(
-    "y_pred, expected_sensitivity, expected_specificity",
-    [(([1, 1], [1, 1]), 1.0, 0.0), (([-1, -1], [-1, -1]), 0.0, 1.0)],
+    "y, pos_label",
+    [
+        ([-1, -1], 1),
+        ([0, 0], None),
+        # Stacking signed and unsigned labels can round both to the same float.
+        (np.array([2**53 + 1] * 2, dtype=np.uint64), 2**53),
+    ],
 )
-def test_sensitivity_specificity_f_binary_single_class(
-    y_pred, expected_sensitivity, expected_specificity
-):
-    # Such a case may occur with non-stratified cross-validation
-    with pytest.warns(UndefinedMetricWarning, match="is ill-defined"):
-        assert sensitivity_score(*y_pred) == expected_sensitivity
-        assert specificity_score(*y_pred) == expected_specificity
+@pytest.mark.filterwarnings("error::sklearn.exceptions.UndefinedMetricWarning")
+def test_sensitivity_specificity_binary_all_negatives(y, pos_label):
+    # Non-stratified cross-validation can produce a fold without positives.
+    assert specificity_score(y, y, pos_label=pos_label) == 1.0
+    with pytest.warns(UndefinedMetricWarning, match="^Sensitivity is ill-defined"):
+        assert sensitivity_score(y, y, pos_label=pos_label) == 0.0
+    with pytest.warns(UndefinedMetricWarning, match="^Sensitivity is ill-defined"):
+        scores = sensitivity_specificity_support(
+            y, y, pos_label=pos_label, average="binary"
+        )
+    assert scores == (0.0, 1.0, None)
 
 
 def test_specificity_binary_all_negatives():
     y = ["normal", "normal", "normal"]
-    binary = specificity_score(y, y, pos_label="alert", average="binary")
-    per_class = specificity_score(y, y, labels=["alert"], average=None)
+    weights = [0.0, 0.5, 2.0]
+    binary = specificity_score(y, y, pos_label="alert", sample_weight=weights)
+    per_class = specificity_score(
+        y, y, labels=["alert"], average=None, sample_weight=weights
+    )
     assert binary == per_class[0] == 1.0
+
+
+def test_specificity_binary_all_negatives_large_weights():
+    y = [0, 0]
+    with np.errstate(over="raise", invalid="raise"):
+        assert specificity_score(y, y, sample_weight=[1e308, 1e308]) == 1.0
 
 
 @pytest.mark.parametrize(
