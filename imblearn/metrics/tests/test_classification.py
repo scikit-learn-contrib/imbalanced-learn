@@ -8,6 +8,7 @@ from functools import partial
 import numpy as np
 import pytest
 from sklearn import datasets
+from sklearn.exceptions import UndefinedMetricWarning
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
@@ -111,17 +112,24 @@ def test_sensitivity_specificity_score_binary():
         assert spe == pytest.approx(0.88, rel=R_TOL)
 
 
-@pytest.mark.filterwarnings("ignore:Specificity is ill-defined")
 @pytest.mark.parametrize(
     "y_pred, expected_sensitivity, expected_specificity",
-    [(([1, 1], [1, 1]), 1.0, 0.0), (([-1, -1], [-1, -1]), 0.0, 0.0)],
+    [(([1, 1], [1, 1]), 1.0, 0.0), (([-1, -1], [-1, -1]), 0.0, 1.0)],
 )
 def test_sensitivity_specificity_f_binary_single_class(
     y_pred, expected_sensitivity, expected_specificity
 ):
     # Such a case may occur with non-stratified cross-validation
-    assert sensitivity_score(*y_pred) == expected_sensitivity
-    assert specificity_score(*y_pred) == expected_specificity
+    with pytest.warns(UndefinedMetricWarning, match="is ill-defined"):
+        assert sensitivity_score(*y_pred) == expected_sensitivity
+        assert specificity_score(*y_pred) == expected_specificity
+
+
+def test_specificity_binary_all_negatives():
+    y = ["normal", "normal", "normal"]
+    binary = specificity_score(y, y, pos_label="alert", average="binary")
+    per_class = specificity_score(y, y, labels=["alert"], average=None)
+    assert binary == per_class[0] == 1.0
 
 
 @pytest.mark.parametrize(

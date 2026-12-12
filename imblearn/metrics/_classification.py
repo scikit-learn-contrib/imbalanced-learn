@@ -172,15 +172,12 @@ def sensitivity_specificity_support(
 
     if average == "binary":
         if y_type == "binary":
-            if pos_label not in present_labels:
-                if len(present_labels) < 2:
-                    # Only negative labels
-                    return (0.0, 0.0, 0)
-                else:
-                    raise ValueError(
-                        f"pos_label={pos_label!r} is not a valid label:"
-                        f" {present_labels!r}"
-                    )
+            # An all-negative fold still has well-defined true negatives.
+            if pos_label not in present_labels and len(present_labels) >= 2:
+                raise ValueError(
+                    f"pos_label={pos_label!r} is not a valid label:"
+                    f" {present_labels!r}"
+                )
             labels = [pos_label]
         else:
             raise ValueError(
