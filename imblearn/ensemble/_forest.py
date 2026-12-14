@@ -15,6 +15,7 @@ from sklearn.base import clone, is_classifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.ensemble._base import _set_random_states
 from sklearn.ensemble._forest import (
+    _generate_sample_indices,
     _generate_unsampled_indices,
     _get_n_samples_bootstrap,
     _parallel_build_trees,
@@ -321,6 +322,11 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
 
     estimators_ : list of :class:`~sklearn.tree.DecisionTreeClassifier`
         The collection of fitted sub-estimators.
+
+    estimators_samples_ : list of ndarray
+        Indices into the original training data for each tree, after
+        under-sampling and optional bootstrapping. Repeated draws are
+        preserved. The list is regenerated on each access.
 
     base_sampler_ : :class:`~imblearn.under_sampling.RandomUnderSampler`
         The base sampler used to construct the subsequent list of samplers.
@@ -639,6 +645,7 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
             self.estimators_ = []
             self.samplers_ = []
             self.pipelines_ = []
+            self._bootstrap_params = []
 
         n_more_estimators = self.n_estimators - len(self.estimators_)
 
@@ -701,6 +708,18 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
             self.estimators_.extend(trees)
             self.samplers_.extend(samplers)
 
+            # Warm-start batches can have different draw counts and weights.
+            # Share one snapshot per fit instead of storing every tree's draws.
+            draw_count = n_samples_bootstrap if self.bootstrap else None
+            draw_weight = None
+            if (
+                self.bootstrap
+                and sklearn_version >= parse_version("1.9")
+                and sample_weight is not None
+            ):
+                draw_weight = sample_weight.copy()
+            self._bootstrap_params.extend([(draw_count, draw_weight)] * len(trees))
+
             # Create pipeline with the fitted samplers and trees
             self.pipelines_.extend(
                 [
@@ -730,6 +749,26 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
             self.classes_ = self.classes_[0]
 
         return self
+
+    def _get_estimators_indices(self):
+        """Map the bootstrap positions of each tree back to the original rows."""
+        for tree, sampler, (draw_count, weight) in zip(
+            self.estimators_, self.samplers_, self._bootstrap_params, strict=True
+        ):
+            rows = sampler.sample_indices_
+            if draw_count is None:
+                yield rows.copy()
+                continue
+
+            # Mirror _local_parallel_build_trees: bootstrap within the balanced
+            # subset, including any repeated rows selected by the sampler.
+            kwargs = {}
+            if sklearn_version >= parse_version("1.9"):
+                kwargs["sample_weight"] = None if weight is None else weight[rows]
+            positions = _generate_sample_indices(
+                tree.random_state, len(rows), min(draw_count, len(rows)), **kwargs
+            )
+            yield rows[positions]
 
     def _set_oob_score_and_attributes(self, X, y):
         """Compute and set the OOB score and attributes.
