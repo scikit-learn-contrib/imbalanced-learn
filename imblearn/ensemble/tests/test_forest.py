@@ -1,3 +1,5 @@
+from collections import Counter
+
 import numpy as np
 import pytest
 from sklearn.datasets import make_classification
@@ -312,3 +314,43 @@ def test_missing_value_is_predictive():
     assert predictive_test_score >= forest_non_predictive.score(
         X_non_predictive_test, y_test
     )
+
+
+class _ExpectedLabelsStrategy:
+    def __init__(self, expected_labels):
+        self.expected_labels = tuple(expected_labels)
+
+    def __call__(self, y):
+        counts = Counter(y)
+        assert set(counts) == set(self.expected_labels)
+        min_count = min(counts.values())
+        return dict.fromkeys(self.expected_labels, min_count)
+
+
+@pytest.mark.parametrize(
+    "y_labels",
+    [np.array(["neg", "pos"]), np.array([10, 20])],
+    ids=["str-labels", "offset-int-labels"],
+)
+@pytest.mark.parametrize("bootstrap", [False, True])
+@pytest.mark.parametrize("n_jobs", [1, 2])
+def test_balanced_random_forest_callable_sampling_strategy_non_default_labels(
+    y_labels, bootstrap, n_jobs
+):
+    X, y_idx = make_classification(
+        n_samples=100, n_features=4, weights=[0.8, 0.2], random_state=0
+    )
+    y = y_labels[y_idx]
+
+    clf = BalancedRandomForestClassifier(
+        n_estimators=2,
+        sampling_strategy=_ExpectedLabelsStrategy(y_labels),
+        bootstrap=bootstrap,
+        replacement=False,
+        n_jobs=n_jobs,
+        random_state=0,
+    )
+    clf.fit(X, y)
+    assert set(clf.classes_) == set(y_labels)
+    preds = clf.predict(X)
+    assert set(preds).issubset(set(y_labels))

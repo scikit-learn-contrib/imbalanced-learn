@@ -31,7 +31,10 @@ from sklearn_compat._sklearn_compat import sklearn_version
 from sklearn_compat.base import _fit_context
 from sklearn_compat.utils.validation import validate_data
 
-from imblearn.ensemble._common import _random_forest_classifier_parameter_constraints
+from imblearn.ensemble._common import (
+    _EncodedSamplingStrategy,
+    _random_forest_classifier_parameter_constraints,
+)
 from imblearn.pipeline import make_pipeline
 from imblearn.under_sampling import RandomUnderSampler
 from imblearn.utils import Substitution
@@ -605,6 +608,10 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
                     "under-sampling",
                 ).items()
             }
+        elif callable(self.sampling_strategy):
+            self._sampling_strategy = _EncodedSamplingStrategy(
+                self.sampling_strategy, self.classes_[0]
+            )
         else:
             self._sampling_strategy = self.sampling_strategy
 
