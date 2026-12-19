@@ -1,5 +1,6 @@
 from numbers import Integral, Real
 
+import numpy as np
 from sklearn.tree._criterion import Criterion
 from sklearn.utils._param_validation import (
     HasMethods,
@@ -8,6 +9,31 @@ from sklearn.utils._param_validation import (
     RealNotInt,
     StrOptions,
 )
+
+
+class _EncodedSamplingStrategy:
+    """Wrap a callable ``sampling_strategy`` to decode/encode class labels.
+
+    Ensemble classifiers encode ``y`` into integer class indices before fitting
+    their internal samplers. Wrapping a callable ``sampling_strategy`` ensures
+    the user's callable receives the original class labels from ``classes_``
+    and that any returned class keys are mapped back to the encoded indices.
+    """
+
+    def __init__(self, sampling_strategy, classes):
+        self.sampling_strategy = sampling_strategy
+        self.classes = np.asarray(classes)
+        self._class_to_index = {cls: idx for idx, cls in enumerate(self.classes)}
+
+    def __call__(self, y, **kwargs):
+        y_indices = np.asarray(y, dtype=np.intp)
+        y_decoded = self.classes[y_indices]
+        strategy = self.sampling_strategy(y_decoded, **kwargs)
+        if not isinstance(strategy, dict):
+            return strategy
+        return {
+            self._class_to_index.get(key, key): value for key, value in strategy.items()
+        }
 
 
 def _estimator_has(attr):

@@ -3,9 +3,11 @@
 #          Christos Aridas
 # License: MIT
 
+from collections import Counter
+
 import numpy as np
 import pytest
-from sklearn.datasets import load_iris, make_hastie_10_2
+from sklearn.datasets import load_iris, make_classification, make_hastie_10_2
 from sklearn.ensemble import AdaBoostClassifier, GradientBoostingClassifier
 from sklearn.feature_selection import SelectKBest
 from sklearn.model_selection import GridSearchCV, train_test_split
@@ -220,3 +222,46 @@ def test_easy_ensemble_classifier_grid_search():
         cv=5,
     )
     grid_search.fit(X, y)
+
+
+class _ExpectedLabelsStrategy:
+    def __init__(self, expected_labels):
+        self.expected_labels = tuple(expected_labels)
+
+    def __call__(self, y):
+        counts = Counter(y)
+        assert set(counts) == set(self.expected_labels)
+        min_count = min(counts.values())
+        return dict.fromkeys(self.expected_labels, min_count)
+
+
+@pytest.mark.parametrize(
+    "y_labels",
+    [np.array(["neg", "pos"]), np.array([10, 20])],
+    ids=["str-labels", "offset-int-labels"],
+)
+@pytest.mark.parametrize("n_jobs", [1, 2])
+def test_easy_ensemble_callable_sampling_strategy_non_default_labels(y_labels, n_jobs):
+    X, y_idx = make_classification(
+        n_samples=100, n_features=4, weights=[0.8, 0.2], random_state=0
+    )
+    y = y_labels[y_idx]
+
+    clf = EasyEnsembleClassifier(
+        n_estimators=2,
+        sampling_strategy=_ExpectedLabelsStrategy(y_labels),
+        n_jobs=n_jobs,
+        random_state=0,
+    )
+    clf.fit(X, y)
+    assert set(clf.classes_) == set(y_labels)
+    preds = clf.predict(X)
+    assert set(preds).issubset(set(y_labels))
+
+    def invalid_strategy(y):
+        return {"unknown_class": 5}
+
+    with pytest.raises(ValueError, match="not present in the data"):
+        EasyEnsembleClassifier(
+            n_estimators=2, sampling_strategy=invalid_strategy, random_state=0
+        ).fit(X, y)

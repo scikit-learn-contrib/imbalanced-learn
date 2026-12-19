@@ -14,6 +14,7 @@ from sklearn.tree import DecisionTreeClassifier
 from sklearn.utils._param_validation import HasMethods, Interval, StrOptions
 from sklearn_compat.base import _fit_context
 
+from imblearn.ensemble._common import _EncodedSamplingStrategy
 from imblearn.pipeline import Pipeline
 from imblearn.under_sampling import RandomUnderSampler
 from imblearn.under_sampling.base import BaseUnderSampler
@@ -285,6 +286,13 @@ class BalancedBaggingClassifier(BaggingClassifier):
                     self.sampler_._sampling_type,
                 ).items()
             }
+        elif (
+            callable(self.sampling_strategy)
+            and self.sampler_._sampling_type != "bypass"
+        ):
+            self._sampling_strategy = _EncodedSamplingStrategy(
+                self.sampling_strategy, self.classes_
+            )
         else:
             self._sampling_strategy = self.sampling_strategy
         return y_encoded
