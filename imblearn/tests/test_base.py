@@ -23,6 +23,21 @@ X, y = make_imbalance(
 )
 
 
+@pytest.mark.parametrize(
+    "sampler", [FunctionSampler(), RandomUnderSampler(random_state=0)]
+)
+@pytest.mark.parametrize("n_columns, classes", [(2, [0, 1]), (4, [0, 2, 3])])
+def test_resample_preserves_one_vs_all_columns(sampler, n_columns, classes):
+    labels = np.repeat(classes, np.arange(2, len(classes) + 2))
+    indicators = np.eye(n_columns, dtype=int)[labels]
+    # Track the chosen samples even when the sampler changes their order.
+    indices = np.arange(len(labels)).reshape(-1, 1)
+
+    selected, resampled = sampler.fit_resample(indices, indicators)
+
+    assert_array_equal(resampled, indicators[selected.ravel()])
+
+
 def test_function_sampler_reject_sparse():
     X_sparse = sparse.csr_matrix(X)
     sampler = FunctionSampler(accept_sparse=False)

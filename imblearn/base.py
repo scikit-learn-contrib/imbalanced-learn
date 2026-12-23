@@ -8,7 +8,6 @@ from abc import ABCMeta, abstractmethod
 
 import numpy as np
 from sklearn.base import BaseEstimator, OneToOneFeatureMixin
-from sklearn.preprocessing import label_binarize
 from sklearn.utils._metadata_requests import METHODS
 from sklearn.utils.multiclass import check_classification_targets
 from sklearn_compat.base import _fit_context
@@ -31,6 +30,12 @@ try:
 except ImportError:
     # in older versions of scikit-learn, only METHODS is used
     pass
+
+
+def _restore_indicator_columns(y, n_columns):
+    # The original column positions are the class labels, including classes
+    # absent from this batch. Binary indicators also need both columns.
+    return (np.asarray(y).reshape(-1, 1) == np.arange(n_columns)).astype(int)
 
 
 class SamplerMixin(metaclass=ABCMeta):
@@ -98,6 +103,7 @@ class SamplerMixin(metaclass=ABCMeta):
         """
         check_classification_targets(y)
         arrays_transformer = ArraysTransformer(X, y)
+        y_original = y
         X, y, binarize_y = self._check_X_y(X, y)
 
         self.sampling_strategy_ = check_sampling_strategy(
@@ -107,7 +113,9 @@ class SamplerMixin(metaclass=ABCMeta):
         output = self._fit_resample(X, y, **params)
 
         y_ = (
-            label_binarize(output[1], classes=np.unique(y)) if binarize_y else output[1]
+            _restore_indicator_columns(output[1], y_original.shape[1])
+            if binarize_y
+            else output[1]
         )
 
         X_, y_ = arrays_transformer.transform(output[0], y_)
@@ -410,6 +418,7 @@ class FunctionSampler(BaseSampler):
         """
         self._validate_params()
         arrays_transformer = ArraysTransformer(X, y)
+        y_original = y
 
         if self.validate:
             check_classification_targets(y)
@@ -423,7 +432,7 @@ class FunctionSampler(BaseSampler):
 
         if self.validate:
             y_ = (
-                label_binarize(output[1], classes=np.unique(y))
+                _restore_indicator_columns(output[1], y_original.shape[1])
                 if binarize_y
                 else output[1]
             )
