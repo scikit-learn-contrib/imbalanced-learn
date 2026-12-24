@@ -14,10 +14,10 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
         environment: [
-            ci-py310-min-dependencies,
-            ci-py310-min-optional-dependencies,
-            ci-py310-min-keras,
-            ci-py310-min-tensorflow,
+            ci-py311-min-dependencies,
+            ci-py311-min-optional-dependencies,
+            ci-py311-min-keras,
+            ci-py311-min-tensorflow,
             ci-py311-sklearn-1-4,
             ci-py311-sklearn-1-5,
             ci-py312-sklearn-1-6,
@@ -28,14 +28,17 @@ jobs:
         ]
         exclude:
             - os: windows-latest
-              environment: ci-py310-min-keras
+              environment: ci-py311-min-keras
             - os: windows-latest
-              environment: ci-py310-min-tensorflow
+              environment: ci-py311-min-tensorflow
             - os: windows-latest
               environment: ci-py311-latest-keras
             - os: windows-latest
               environment: ci-py311-latest-tensorflow
-    runs-on: ${{ matrix.os }}
+    # shortcut: conda-forge TensorFlow 2.19 requests an executable stack rejected
+    # by glibc >= 2.41; restore ubuntu-latest for TF/Keras once upstream issue
+    # https://github.com/conda-forge/tensorflow-feedstock/issues/455 is fixed.
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && (contains(matrix.environment, 'keras') || contains(matrix.environment, 'tensorflow')) && 'ubuntu-24.04' || matrix.os }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
@@ -45,6 +48,12 @@ jobs:
           # we can freeze the environment and manually bump the dependencies to the
           # latest version time to time.
           frozen: true
+
+      # `frozen: true` means the versions below come from `pixi.lock`: print them so
+      # that a stale lock is visible in the job log instead of failing silently.
+      - name: Show tested versions
+        run: |
+          pixi run -e ${{ matrix.environment }} python -c "import numpy, scipy, sklearn, sklearn_compat; print('numpy', numpy.__version__, '| scipy', scipy.__version__, '| scikit-learn', sklearn.__version__, '| sklearn-compat', sklearn_compat.__version__)"
 
       - name: Run tests
         run: pixi run -e ${{ matrix.environment }} tests -n 3
