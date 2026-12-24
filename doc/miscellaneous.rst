@@ -61,13 +61,17 @@ estimator which can be easily used within a
 Custom generators
 -----------------
 
-Imbalanced-learn provides specific generators for TensorFlow and Keras which
-will generate balanced mini-batches.
+Imbalanced-learn provides specific generators for TensorFlow (deprecated) and
+standalone Keras which will generate balanced mini-batches.
 
 .. _tensorflow_generator:
 
 TensorFlow generator
 ~~~~~~~~~~~~~~~~~~~~
+
+.. deprecated:: 0.15
+   The TensorFlow generator and dependency will be removed in 0.17. Use
+   :func:`~imblearn.keras.balanced_batch_generator` with standalone Keras instead.
 
 The :func:`~imblearn.tensorflow.balanced_batch_generator` allows to generate
 balanced mini-batches using an imbalanced-learn sampler which returns indices.
@@ -153,12 +157,12 @@ data and minimizing the loss previously defined::
 Keras generator
 ~~~~~~~~~~~~~~~
 
-Keras provides an higher level API in which a model can be defined and train by
-calling ``fit_generator`` method to train the model. To illustrate, we will
-define a logistic regression model::
+The Keras generator uses standalone Keras 3 with any supported backend, for
+example PyTorch (``KERAS_BACKEND=torch``). To illustrate, we will define a
+logistic regression model::
 
-  >>> from tensorflow import keras
-  >>> y = keras.utils.to_categorical(y, 3)
+  >>> import keras
+  >>> y = keras.utils.to_categorical(y, 3).astype('float32')
   >>> model = keras.Sequential()
   >>> model.add(
   ...     keras.layers.Dense(

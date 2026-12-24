@@ -4,48 +4,16 @@
 # This is a trick to avoid an error during tests collection with pytest. We
 # avoid the error when importing the package raise the error at the moment of
 # creating the instance.
-# This is a trick to avoid an error during tests collection with pytest. We
-# avoid the error when importing the package raise the error at the moment of
-# creating the instance.
 def import_keras():
-    """Try to import keras from keras and tensorflow.
+    """Try to import standalone keras."""
+    try:
+        import keras
+    except ImportError:
+        return (object,), False
 
-    This is possible to import the sequence from keras or tensorflow.
-    """
-
-    def import_from_keras():
-        try:
-            import keras  # noqa
-
-            if hasattr(keras.utils, "Sequence"):
-                return (keras.utils.Sequence,), True
-            else:
-                return (keras.utils.PyDataset,), True
-        except ImportError:
-            return tuple(), False
-
-    def import_from_tensforflow():
-        try:
-            from tensorflow import keras
-
-            if hasattr(keras.utils, "Sequence"):
-                return (keras.utils.Sequence,), True
-            else:
-                return (keras.utils.PyDataset,), True
-        except ImportError:
-            return tuple(), False
-
-    ParentClassKeras, has_keras_k = import_from_keras()
-    ParentClassTensorflow, has_keras_tf = import_from_tensforflow()
-    has_keras = has_keras_k or has_keras_tf
-    if has_keras:
-        if has_keras_k:
-            ParentClass = ParentClassKeras
-        else:
-            ParentClass = ParentClassTensorflow
-    else:
-        ParentClass = (object,)
-    return ParentClass, has_keras
+    if hasattr(keras.utils, "Sequence"):
+        return (keras.utils.Sequence,), True
+    return (keras.utils.PyDataset,), True
 
 
 ParentClass, HAS_KERAS = import_keras()
@@ -55,9 +23,9 @@ from sklearn.base import clone  # noqa
 from sklearn.utils import _safe_indexing  # noqa
 from sklearn.utils import check_random_state  # noqa
 
-from imblearn.tensorflow import balanced_batch_generator as tf_bbg  # noqa
 from imblearn.under_sampling import RandomUnderSampler  # noqa
 from imblearn.utils import Substitution  # noqa
+from imblearn.utils._batch import _balanced_batch_generator  # noqa
 from imblearn.utils._docstring import _random_state_docstring  # noqa
 
 
@@ -121,11 +89,12 @@ class BalancedBatchGenerator(*ParentClass):  # type: ignore
     >>> class_dict = dict()
     >>> class_dict[0] = 30; class_dict[1] = 50; class_dict[2] = 40
     >>> X, y = make_imbalance(iris.data, iris.target, sampling_strategy=class_dict)
-    >>> import tensorflow
-    >>> y = tensorflow.keras.utils.to_categorical(y, 3)
-    >>> model = tensorflow.keras.models.Sequential()
+    >>> X = X.astype('float32')
+    >>> import keras
+    >>> y = keras.utils.to_categorical(y, 3).astype('float32')
+    >>> model = keras.models.Sequential()
     >>> model.add(
-    ...     tensorflow.keras.layers.Dense(
+    ...     keras.layers.Dense(
     ...         y.shape[1], input_dim=X.shape[1], activation='softmax'
     ...     )
     ... )
@@ -265,11 +234,12 @@ def balanced_batch_generator(
     >>> class_dict[0] = 30; class_dict[1] = 50; class_dict[2] = 40
     >>> from imblearn.datasets import make_imbalance
     >>> X, y = make_imbalance(X, y, sampling_strategy=class_dict)
-    >>> import tensorflow
-    >>> y = tensorflow.keras.utils.to_categorical(y, 3)
-    >>> model = tensorflow.keras.models.Sequential()
+    >>> X = X.astype('float32')
+    >>> import keras
+    >>> y = keras.utils.to_categorical(y, 3).astype('float32')
+    >>> model = keras.models.Sequential()
     >>> model.add(
-    ...     tensorflow.keras.layers.Dense(
+    ...     keras.layers.Dense(
     ...         y.shape[1], input_dim=X.shape[1], activation='softmax'
     ...     )
     ... )
@@ -284,7 +254,7 @@ def balanced_batch_generator(
     ...                              epochs=10, verbose=0)
     """
 
-    return tf_bbg(
+    return _balanced_batch_generator(
         X=X,
         y=y,
         sample_weight=sample_weight,

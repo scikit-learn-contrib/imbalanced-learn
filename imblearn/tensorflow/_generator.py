@@ -1,11 +1,9 @@
 """Implement generators for ``tensorflow`` which will balance the data."""
 
-from scipy.sparse import issparse
-from sklearn.base import clone
-from sklearn.utils import _safe_indexing, check_random_state
+import warnings
 
-from imblearn.under_sampling import RandomUnderSampler
 from imblearn.utils import Substitution
+from imblearn.utils._batch import _balanced_batch_generator
 from imblearn.utils._docstring import _random_state_docstring
 
 
@@ -28,6 +26,10 @@ def balanced_batch_generator(
     have an attribute ``sample_indices_``.
 
     .. versionadded:: 0.4
+
+    .. deprecated:: 0.15
+       Use :func:`imblearn.keras.balanced_batch_generator` with standalone Keras
+       instead. This function will be removed in 0.17.
 
     Parameters
     ----------
@@ -64,34 +66,21 @@ def balanced_batch_generator(
         The number of samples per epoch.
     """
 
-    random_state = check_random_state(random_state)
-    if sampler is None:
-        sampler_ = RandomUnderSampler(random_state=random_state)
-    else:
-        sampler_ = clone(sampler)
-    sampler_.fit_resample(X, y)
-    if not hasattr(sampler_, "sample_indices_"):
-        raise ValueError("'sampler' needs to have an attribute 'sample_indices_'.")
-    indices = sampler_.sample_indices_
-    # shuffle the indices since the sampler are packing them by class
-    random_state.shuffle(indices)
-
-    def generator(X, y, sample_weight, indices, batch_size):
-        while True:
-            for index in range(0, len(indices), batch_size):
-                X_res = _safe_indexing(X, indices[index : index + batch_size])
-                y_res = _safe_indexing(y, indices[index : index + batch_size])
-                if issparse(X_res) and not keep_sparse:
-                    X_res = X_res.toarray()
-                if sample_weight is None:
-                    yield X_res, y_res
-                else:
-                    sw_res = _safe_indexing(
-                        sample_weight, indices[index : index + batch_size]
-                    )
-                    yield X_res, y_res, sw_res
-
-    return (
-        generator(X, y, sample_weight, indices, batch_size),
-        int(indices.size // batch_size),
+    warnings.warn(
+        (
+            "`imblearn.tensorflow.balanced_batch_generator` is deprecated in 0.15 and "
+            "will be removed in 0.17. Use `imblearn.keras.balanced_batch_generator` "
+            "with standalone Keras instead."
+        ),
+        FutureWarning,
+        stacklevel=2,
+    )
+    return _balanced_batch_generator(
+        X=X,
+        y=y,
+        sample_weight=sample_weight,
+        sampler=sampler,
+        batch_size=batch_size,
+        keep_sparse=keep_sparse,
+        random_state=random_state,
     )

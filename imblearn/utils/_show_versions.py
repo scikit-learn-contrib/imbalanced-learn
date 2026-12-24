@@ -29,6 +29,7 @@ def _get_deps_info():
         "pandas",
         "keras",
         "tensorflow",
+        "torch",
         "joblib",
     ]
 

@@ -1,3 +1,5 @@
+import os
+
 import numpy as np
 import pytest
 from scipy import sparse
@@ -16,6 +18,10 @@ from imblearn.keras import (  # noqa: E402
 )
 from imblearn.over_sampling import RandomOverSampler  # noqa: E402
 from imblearn.under_sampling import ClusterCentroids, NearMiss  # noqa: E402
+
+
+def test_keras_backend():
+    assert keras.backend.backend() == os.environ.get("KERAS_BACKEND", "tensorflow")
 
 
 @pytest.fixture
@@ -52,7 +58,8 @@ def test_balanced_batch_generator_class_no_return_indices(data):
         (None, None),
         (RandomOverSampler(), None),
         (NearMiss(), None),
-        (None, np.random.uniform(size=120)),
+        # MPS rejects float64 with Keras 3.3.3.
+        (None, np.random.uniform(size=120).astype(np.float32)),
     ],
 )
 def test_balanced_batch_generator_class(data, sampler, sample_weight):
@@ -66,7 +73,7 @@ def test_balanced_batch_generator_class(data, sampler, sample_weight):
         batch_size=10,
         random_state=42,
     )
-    model.fit(training_generator, epochs=10)
+    model.fit(training_generator, epochs=10, verbose=0)
 
 
 @pytest.mark.parametrize("keep_sparse", [True, False])
@@ -123,6 +130,7 @@ def test_balanced_batch_generator_function(data, sampler, sample_weight):
         training_generator,
         steps_per_epoch=steps_per_epoch,
         epochs=10,
+        verbose=0,
     )
 
 

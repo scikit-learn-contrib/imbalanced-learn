@@ -14,8 +14,18 @@ Bug fixes
 Enhancements
 ............
 
+- :func:`~imblearn.keras.balanced_batch_generator` and
+  :class:`~imblearn.keras.BalancedBatchGenerator` now use standalone Keras 3
+  and support its PyTorch backend.
+  :pr:`1266` by :user:`Guillaume Lemaitre <glemaitre>`.
+
 Compatibility
 .............
 
 Deprecations
 ............
+
+- Deprecate :func:`~imblearn.tensorflow.balanced_batch_generator` and the
+  TensorFlow dependency in 0.15; they will be removed in 0.17. Use
+  :func:`~imblearn.keras.balanced_batch_generator` with standalone Keras instead.
+  :pr:`1266` by :user:`Guillaume Lemaitre <glemaitre>`.

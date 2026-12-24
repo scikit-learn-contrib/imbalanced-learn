@@ -17,14 +17,23 @@ if parse_version(np.__version__) > parse_version("2.0.0"):
     np.set_printoptions(legacy="1.25")
 
 
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if item.fspath.strpath.endswith("miscellaneous.rst"):
+            item.add_marker(
+                pytest.mark.filterwarnings(
+                    "ignore:`imblearn.tensorflow.balanced_batch_generator` is "
+                    "deprecated:FutureWarning"
+                )
+            )
+
+
 def pytest_runtest_setup(item):
     fname = item.fspath.strpath
-    if (
-        fname.endswith(os.path.join("keras", "_generator.py"))
-        or fname.endswith(os.path.join("tensorflow", "_generator.py"))
-        or fname.endswith("miscellaneous.rst")
-    ):
-        try:
-            import tensorflow  # noqa
-        except ImportError:
-            pytest.skip("The tensorflow package is not installed.")
+    if fname.endswith(os.path.join("keras", "_generator.py")):
+        pytest.importorskip("keras")
+    elif fname.endswith(os.path.join("tensorflow", "_generator.py")):
+        pytest.importorskip("tensorflow")
+    elif fname.endswith("miscellaneous.rst"):
+        pytest.importorskip("keras")
+        pytest.importorskip("tensorflow")
