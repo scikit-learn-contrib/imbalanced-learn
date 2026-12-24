@@ -72,7 +72,10 @@ Additionally, `imbalanced-learn` requires the following optional dependencies:
 
 - Pandas (>= |PandasMinVersion|) for dealing with dataframes
 - Tensorflow (>= |TensorflowMinVersion|) for dealing with TensorFlow models
-- Keras (>= |KerasMinVersion|) for dealing with Keras models
+  (deprecated in 0.15 and will be removed in 0.17)
+- Keras (>= |KerasMinVersion|) for dealing with Keras models using standalone
+  Keras 3. The PyTorch backend can be selected by setting
+  ``KERAS_BACKEND=torch`` before importing Keras.
 
 The examples will requires the following additional dependencies:
 

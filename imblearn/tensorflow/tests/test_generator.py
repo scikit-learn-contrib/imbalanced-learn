@@ -1,6 +1,5 @@
 import numpy as np
 import pytest
-from scipy import sparse
 from sklearn.datasets import load_iris
 from sklearn.utils.fixes import parse_version
 
@@ -9,7 +8,10 @@ from imblearn.over_sampling import RandomOverSampler
 from imblearn.tensorflow import balanced_batch_generator
 from imblearn.under_sampling import NearMiss
 
-tf = pytest.importorskip("tensorflow")
+
+@pytest.fixture
+def tf():
+    return pytest.importorskip("tensorflow")
 
 
 @pytest.fixture
@@ -20,7 +22,7 @@ def data():
     return X, y
 
 
-def check_balanced_batch_generator_tf_1_X_X(dataset, sampler):
+def check_balanced_batch_generator_tf_1_X_X(dataset, sampler, tf):
     X, y = dataset
     batch_size = 10
     training_generator, steps_per_epoch = balanced_batch_generator(
@@ -81,7 +83,7 @@ def check_balanced_batch_generator_tf_1_X_X(dataset, sampler):
             print(f"epoch: {e} train accuracy: {accuracy(y, predicts_train):.3f}")
 
 
-def check_balanced_batch_generator_tf_2_X_X_compat_1_X_X(dataset, sampler):
+def check_balanced_batch_generator_tf_2_X_X_compat_1_X_X(dataset, sampler, tf):
     tf.compat.v1.disable_eager_execution()
 
     X, y = dataset
@@ -144,28 +146,21 @@ def check_balanced_batch_generator_tf_2_X_X_compat_1_X_X(dataset, sampler):
             print(f"epoch: {e} train accuracy: {accuracy(y, predicts_train):.3f}")
 
 
-@pytest.mark.parametrize("sampler", [None, NearMiss(), RandomOverSampler()])
-def test_balanced_batch_generator(data, sampler):
-    if parse_version(tf.__version__) < parse_version("2.0.0"):
-        check_balanced_batch_generator_tf_1_X_X(data, sampler)
-    else:
-        check_balanced_batch_generator_tf_2_X_X_compat_1_X_X(data, sampler)
-
-
-@pytest.mark.parametrize("keep_sparse", [True, False])
-def test_balanced_batch_generator_function_sparse(data, keep_sparse):
+def test_balanced_batch_generator_deprecated(data):
     X, y = data
+    with pytest.warns(
+        FutureWarning,
+        match=r"deprecated in 0\.15 and will be removed in 0\.17.*standalone Keras",
+    ):
+        balanced_batch_generator(X, y, batch_size=10, random_state=42)
 
-    training_generator, steps_per_epoch = balanced_batch_generator(
-        sparse.csr_matrix(X),
-        y,
-        keep_sparse=keep_sparse,
-        batch_size=10,
-        random_state=42,
-    )
-    for idx in range(steps_per_epoch):
-        X_batch, y_batch = next(training_generator)
-        if keep_sparse:
-            assert sparse.issparse(X_batch)
-        else:
-            assert not sparse.issparse(X_batch)
+
+@pytest.mark.filterwarnings(
+    "ignore:`imblearn.tensorflow.balanced_batch_generator` is deprecated:FutureWarning"
+)
+@pytest.mark.parametrize("sampler", [None, NearMiss(), RandomOverSampler()])
+def test_balanced_batch_generator(data, sampler, tf):
+    if parse_version(tf.__version__) < parse_version("2.0.0"):
+        check_balanced_batch_generator_tf_1_X_X(data, sampler, tf)
+    else:
+        check_balanced_batch_generator_tf_2_X_X_compat_1_X_X(data, sampler, tf)

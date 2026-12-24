@@ -106,8 +106,7 @@ else:
             module = self._load()
             return dir(module)
 
-    # delay the import of keras since we are going to import either tensorflow
-    # or keras
+    # delay the import of keras since it is an optional dependency
     keras = LazyLoader("keras", globals(), "imblearn.keras")
 
     __all__ = [
