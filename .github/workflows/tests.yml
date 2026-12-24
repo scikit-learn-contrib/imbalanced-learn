@@ -35,7 +35,10 @@ jobs:
               environment: ci-py311-latest-keras
             - os: windows-latest
               environment: ci-py311-latest-tensorflow
-    runs-on: ${{ matrix.os }}
+    # shortcut: conda-forge TensorFlow 2.19 requests an executable stack rejected
+    # by glibc >= 2.41; restore ubuntu-latest for TF/Keras once upstream issue
+    # https://github.com/conda-forge/tensorflow-feedstock/issues/455 is fixed.
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && (contains(matrix.environment, 'keras') || contains(matrix.environment, 'tensorflow')) && 'ubuntu-24.04' || matrix.os }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
