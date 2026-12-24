@@ -16,7 +16,6 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -24,12 +23,12 @@ classifiers = [
     "Topic :: Scientific/Engineering",
     "Topic :: Software Development :: Libraries",
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
    "numpy>=1.25.2,<3",
    "scipy>=1.11.4,<2",
    "scikit-learn>=1.4.2,<2",
-   "sklearn-compat>=0.1.6,<0.2",
+   "sklearn-compat>=0.1.7,<0.2",
    "joblib>=1.2.0,<2",
    "threadpoolctl>=2.0.0,<4",
 ]
@@ -95,7 +94,7 @@ platforms = ["linux-64", "osx-arm64", "osx-64", "win-64"]
 numpy = ">=1.25.2,<3"
 scipy = ">=1.11.4,<2"
 scikit-learn = ">=1.4.2,<2"
-sklearn-compat = ">=0.1.6,<0.2"
+sklearn-compat = ">=0.1.7,<0.2"
 joblib = ">=1.2.0,<2"
 threadpoolctl = ">=2.0.0,<4"
 
@@ -178,9 +177,6 @@ scikit-learn = "~=1.6.0"
 # for scikit-learn < 1.7, scipy > 1.15 is raising a deprecation warning
 scipy = "~=1.15.0"
 
-[tool.pixi.feature.py310.dependencies]
-python = "~=3.10.0"
-
 [tool.pixi.feature.py311.dependencies]
 python = "~=3.11.0"
 
@@ -219,10 +215,10 @@ optional = ["optional"]
 tests = ["tests", "tensorflow"]
 dev = ["dev", "optional", "docs", "linters", "tests", "tensorflow"]
 
-ci-py310-min-dependencies = ["py310", "min-dependencies", "tests"]
-ci-py310-min-optional-dependencies = ["py310", "min-dependencies", "min-optional-dependencies", "tests"]
-ci-py310-min-keras = ["py310", "min-keras", "tests"]
-ci-py310-min-tensorflow = ["py310", "min-tensorflow", "tests"]
+ci-py311-min-dependencies = ["py311", "min-dependencies", "tests"]
+ci-py311-min-optional-dependencies = ["py311", "min-dependencies", "min-optional-dependencies", "tests"]
+ci-py311-min-keras = ["py311", "min-keras", "tests"]
+ci-py311-min-tensorflow = ["py311", "min-tensorflow", "tests"]
 
 ci-py311-sklearn-1-4 = ["py311", "sklearn-1-4", "scipy-1-15", "tests"]
 ci-py311-sklearn-1-5 = ["py311", "sklearn-1-5", "scipy-1-15", "tests"]

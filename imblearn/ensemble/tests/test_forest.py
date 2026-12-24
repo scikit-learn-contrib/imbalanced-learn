@@ -312,3 +312,43 @@ def test_missing_value_is_predictive():
     assert predictive_test_score >= forest_non_predictive.score(
         X_non_predictive_test, y_test
     )
+
+
+@pytest.mark.skipif(
+    sklearn_version < parse_version("1.10"),
+    reason="`categorical_features` requires scikit-learn >= 1.10",
+)
+def test_balanced_random_forest_categorical_features():
+    """Check that `categorical_features` is forwarded to the trees."""
+    rng = np.random.RandomState(0)
+    n_samples = 300
+    X = rng.randint(0, 4, size=(n_samples, 1))
+    X = np.hstack([X, rng.standard_normal(size=(n_samples, 1))])
+    y = (X[:, 0] > 1).astype(int)
+
+    forest = BalancedRandomForestClassifier(
+        n_estimators=10,
+        categorical_features=[0],
+        bootstrap=True,
+        random_state=0,
+    ).fit(X, y)
+
+    assert_array_equal(forest.is_categorical_, [True, False])
+    # the trees receive the resolved boolean mask and not the original indices
+    for tree in forest.estimators_:
+        assert_array_equal(tree.categorical_features, [True, False])
+    assert forest.predict(X).shape == y.shape
+    assert forest.predict_proba(X).shape == (n_samples, 2)
+
+
+@pytest.mark.skipif(
+    sklearn_version >= parse_version("1.10"),
+    reason="`categorical_features` is supported by scikit-learn >= 1.10",
+)
+def test_balanced_random_forest_categorical_features_not_supported():
+    """Check that we raise an informative error before scikit-learn 1.10."""
+    X, y = make_classification(n_samples=20, random_state=0)
+    forest = BalancedRandomForestClassifier(categorical_features=[0])
+
+    with pytest.raises(ValueError, match="requires scikit-learn >= 1.10"):
+        forest.fit(X, y)
