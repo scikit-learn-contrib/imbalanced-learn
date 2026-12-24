@@ -89,10 +89,8 @@ preprocessor = ColumnTransformer(
     remainder="drop",
 )
 
-# Create an environment variable to avoid using the GPU. This can be changed.
 import os
 
-os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
 os.environ["KERAS_BACKEND"] = "torch"
 os.environ["KERAS_TORCH_DEVICE"] = "cpu"
 

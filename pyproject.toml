@@ -161,6 +161,7 @@ pandas = "==2.0.3"
 [tool.pixi.feature.min-keras]
 platforms = ["linux-64", "osx-arm64", "osx-64"]
 
+# Keras 3.3.3 constrains pytorch >=2.1,<2.3 and ignores KERAS_TORCH_DEVICE, so use MPS fallback here.
 [tool.pixi.feature.min-keras.activation.env]
 KERAS_BACKEND = "torch"
 PYTORCH_ENABLE_MPS_FALLBACK = "1"

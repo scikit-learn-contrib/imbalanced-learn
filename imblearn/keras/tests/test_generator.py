@@ -21,8 +21,7 @@ from imblearn.under_sampling import ClusterCentroids, NearMiss  # noqa: E402
 
 
 def test_keras_backend():
-    if os.environ.get("KERAS_BACKEND") == "torch":
-        assert keras.backend.backend() == "torch"
+    assert keras.backend.backend() == os.environ.get("KERAS_BACKEND", "tensorflow")
 
 
 @pytest.fixture
@@ -59,6 +58,7 @@ def test_balanced_batch_generator_class_no_return_indices(data):
         (None, None),
         (RandomOverSampler(), None),
         (NearMiss(), None),
+        # MPS rejects float64 with Keras 3.3.3.
         (None, np.random.uniform(size=120).astype(np.float32)),
     ],
 )

@@ -157,9 +157,9 @@ data and minimizing the loss previously defined::
 Keras generator
 ~~~~~~~~~~~~~~~
 
-The Keras generator uses standalone Keras 3. These examples use the PyTorch
-backend; set ``KERAS_BACKEND=torch`` before importing Keras. To illustrate, we
-will define a logistic regression model::
+The Keras generator uses standalone Keras 3 with any supported backend, for
+example PyTorch (``KERAS_BACKEND=torch``). To illustrate, we will define a
+logistic regression model::
 
   >>> import keras
   >>> y = keras.utils.to_categorical(y, 3).astype('float32')
