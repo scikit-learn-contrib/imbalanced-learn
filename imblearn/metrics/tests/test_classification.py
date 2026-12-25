@@ -304,6 +304,29 @@ def _format_report(report):
     return " ".join(report.split())
 
 
+@pytest.mark.parametrize("output_dict", [False, True])
+@pytest.mark.filterwarnings("ignore::sklearn.exceptions.UndefinedMetricWarning")
+def test_classification_report_imbalanced_zero_support(output_dict):
+    # Neither requested class occurs in this fold, but both are predicted.
+    report = classification_report_imbalanced(
+        [0, 0, 0, 0, 0],
+        [0, 0, 1, 1, 2],
+        labels=[1, 2],
+        zero_division=1,
+        output_dict=output_dict,
+    )
+
+    # Specificities are 3/5 and 4/5. Recall follows zero_division.
+    if output_dict:
+        assert report["total_support"] == 0
+        assert report["avg_spe"] == pytest.approx(0.7)
+        assert report["avg_rec"] == 1
+        assert report["avg_pre"] == report["avg_f1"] == 0
+        assert report["avg_geo"] == report["avg_iba"] == 0
+    else:
+        assert "avg / total 0.00 1.00 0.70 0.00 0.00 0.00" in _format_report(report)
+
+
 def test_classification_report_imbalanced_multiclass():
     iris = datasets.load_iris()
     y_true, y_pred, _ = make_prediction(dataset=iris, binary=False)
