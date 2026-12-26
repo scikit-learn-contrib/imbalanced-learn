@@ -655,10 +655,10 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
                 "fit new trees."
             )
         else:
-            if self.warm_start and len(self.estimators_) > 0:
-                # We draw from the random state to get the random state we
-                # would have got if we hadn't used a warm_start.
-                random_state.randint(MAX_INT, size=len(self.estimators_))
+            if self.warm_start and isinstance(self.random_state, numbers.Integral):
+                # Only an integer seed resets the generator on each fit. Replay
+                # one draw for each existing tree and one for its sampler.
+                random_state.randint(MAX_INT, size=2 * len(self.estimators_))
 
             trees = []
             samplers = []

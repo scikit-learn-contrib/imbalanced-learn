@@ -42,6 +42,25 @@ def test_balanced_random_forest_error_warning_warm_start(imbalanced_dataset):
         brf.fit(*imbalanced_dataset)
 
 
+@pytest.mark.parametrize("seed_type", [int, np.random.RandomState])
+def test_balanced_random_forest_warm_start_equivalence(seed_type):
+    X, y = make_classification(n_samples=200, weights=[0.8, 0.2], random_state=0)
+    forest = BalancedRandomForestClassifier(n_estimators=8, random_state=seed_type(42))
+    warm = BalancedRandomForestClassifier(
+        n_estimators=4, warm_start=True, random_state=seed_type(42)
+    )
+
+    forest.fit(X, y)
+    warm.fit(X, y)
+    warm.set_params(n_estimators=8).fit(X, y)
+
+    for tree, warm_tree in zip(forest.estimators_, warm.estimators_, strict=True):
+        assert tree.random_state == warm_tree.random_state
+    for sampler, warm_sampler in zip(forest.samplers_, warm.samplers_, strict=True):
+        assert_array_equal(sampler.sample_indices_, warm_sampler.sample_indices_)
+    assert_allclose(forest.predict_proba(X), warm.predict_proba(X))
+
+
 def test_balanced_random_forest(imbalanced_dataset):
     n_estimators = 10
     brf = BalancedRandomForestClassifier(
