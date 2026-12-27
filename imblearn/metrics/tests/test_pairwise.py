@@ -170,3 +170,24 @@ def test_value_difference_value_unfitted(data):
 
     with pytest.raises(NotFittedError):
         ValueDifferenceMetric().pairwise(X_encoded)
+
+
+@pytest.mark.parametrize("code", [-0.5, 0.75, 2**32, np.float32(2**31)])
+@pytest.mark.parametrize("method", ["fit", "pairwise_X", "pairwise_Y"])
+def test_value_difference_metric_rejects_lossy_conversion(code, method):
+    # Casting first can silently map invalid codes to category 0.
+    X = np.array([[0], [1]])
+    invalid = np.array([[code], [code]])
+    y = [0, 1]
+    vdm = ValueDifferenceMetric()
+
+    if method != "fit":
+        vdm.fit(X, y)
+
+    with pytest.raises(ValueError, match="[Nn]egative|category codes"):
+        if method == "fit":
+            vdm.fit(invalid, y)
+        elif method == "pairwise_X":
+            vdm.pairwise(invalid)
+        else:
+            vdm.pairwise(X, invalid)
