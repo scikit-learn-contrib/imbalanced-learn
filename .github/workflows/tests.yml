@@ -12,7 +12,10 @@ jobs:
   test:
     strategy:
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        # macOS arm64 runners are short on capacity and jobs get cancelled before
+        # starting (https://github.com/actions/runner-images/issues/15291): run most
+        # of the macOS jobs on Intel and only keep the `include` ones on arm64.
+        os: [windows-latest, ubuntu-latest, macos-15-intel]
         environment: [
             ci-py311-min-dependencies,
             ci-py311-min-optional-dependencies,
@@ -35,6 +38,15 @@ jobs:
               environment: ci-py311-latest-keras
             - os: windows-latest
               environment: ci-py311-latest-tensorflow
+            - os: macos-15-intel
+              environment: ci-py311-latest-tensorflow
+            - os: macos-15-intel
+              environment: ci-py314-latest-optional-dependencies
+        include:
+            - os: macos-latest
+              environment: ci-py311-latest-tensorflow
+            - os: macos-latest
+              environment: ci-py314-latest-optional-dependencies
     # shortcut: conda-forge TensorFlow 2.19 requests an executable stack rejected
     # by glibc >= 2.41; restore ubuntu-latest for TF/Keras once upstream issue
     # https://github.com/conda-forge/tensorflow-feedstock/issues/455 is fixed.
