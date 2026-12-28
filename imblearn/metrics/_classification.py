@@ -825,12 +825,8 @@ def make_index_balanced_accuracy(*, alpha=0.1, squared=True):
                 if "average" in args_sens_spec:
                     if args_sens_spec["average"] == "multiclass":
                         args_sens_spec["average"] = "macro"
-            elif (
-                scoring_func.__name__ == "accuracy_score"
-                or scoring_func.__name__ == "jaccard_score"
-            ):
-                # We do not support multilabel so the only average supported
-                # is binary
+            elif scoring_func.__name__ == "accuracy_score":
+                # accuracy_score has no average parameter.
                 args_sens_spec["average"] = "binary"
 
             sensitivity, specificity, _ = sensitivity_specificity_support(

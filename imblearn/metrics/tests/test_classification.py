@@ -447,6 +447,19 @@ def test_iba_sklearn_metrics(score, expected_score):
 
 
 @pytest.mark.parametrize(
+    "average, expected",
+    [(None, [0.375, 0.625, 0.375]), ("macro", 11 / 24)],
+)
+def test_iba_jaccard_multiclass(average, expected):
+    y_true = [0, 0, 1, 1, 2, 2]
+    y_pred = [0, 1, 1, 1, 1, 2]
+    score = make_index_balanced_accuracy(alpha=0.5, squared=False)(jaccard_score)
+
+    # Each class has a Jaccard score of 0.5 and dominance of -0.5, 0.5, -0.5.
+    assert_allclose(score(y_true, y_pred, average=average), expected)
+
+
+@pytest.mark.parametrize(
     "score_loss",
     [average_precision_score, brier_score_loss, cohen_kappa_score, roc_auc_score],
 )
