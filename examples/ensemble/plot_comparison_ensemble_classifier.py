@@ -23,17 +23,17 @@ print(__doc__)
 # Load an imbalanced dataset
 # --------------------------
 #
-# We will load the UCI SatImage dataset which has an imbalanced ratio of 9.3:1
-# (number of majority sample for a minority sample). The data are then split
-# into training and testing.
-
-from sklearn.model_selection import train_test_split
+# We will load the digits dataset and try to detect the digit 8 among all the
+# other digits. This problem has an imbalanced ratio of 9.3:1 (number of majority
+# sample for a minority sample). The data are then split into training and
+# testing.
 
 # %%
-from imblearn.datasets import fetch_datasets
+from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
 
-satimage = fetch_datasets()["satimage"]
-X, y = satimage.data, satimage.target
+X, y = load_digits(return_X_y=True)
+y = (y == 8).astype(int)
 X_train, X_test, y_train, y_test = train_test_split(X, y, stratify=y, random_state=0)
 
 # %% [markdown]
@@ -159,8 +159,8 @@ y_pred_brf = brf.predict(X_test)
 
 # %% [markdown]
 # Similarly to the previous experiment, the balanced classifier outperform the
-# classifier which learn from imbalanced bootstrap samples. In addition, random
-# forest outperforms the bagging classifier.
+# classifier which learn from imbalanced bootstrap samples. On this dataset, the
+# balanced random forest and the balanced bagging classifier perform similarly.
 
 # %%
 print("Random Forest classifier performance:")
