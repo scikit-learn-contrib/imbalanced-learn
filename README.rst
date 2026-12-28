@@ -27,7 +27,7 @@
 .. |Black| image:: https://img.shields.io/badge/code%20style-black-000000.svg
 .. _Black: :target: https://github.com/psf/black
 
-.. |PythonMinVersion| replace:: 3.10
+.. |PythonMinVersion| replace:: 3.11
 .. |NumPyMinVersion| replace:: 1.25.2
 .. |SciPyMinVersion| replace:: 1.11.4
 .. |ScikitLearnMinVersion| replace:: 1.4.2
