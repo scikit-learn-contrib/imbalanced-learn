@@ -15,7 +15,10 @@ from sklearn.utils.fixes import parse_version
 from sklearn_compat._sklearn_compat import sklearn_version
 from sklearn_compat.base import _fit_context
 
-from imblearn.ensemble._common import _bagging_parameter_constraints
+from imblearn.ensemble._common import (
+    _bagging_parameter_constraints,
+    _EncodedSamplingStrategy,
+)
 from imblearn.pipeline import Pipeline
 from imblearn.under_sampling import RandomUnderSampler
 from imblearn.under_sampling.base import BaseUnderSampler
@@ -220,6 +223,10 @@ class EasyEnsembleClassifier(BaggingClassifier):
                     "under-sampling",
                 ).items()
             }
+        elif callable(self.sampling_strategy):
+            self._sampling_strategy = _EncodedSamplingStrategy(
+                self.sampling_strategy, self.classes_
+            )
         else:
             self._sampling_strategy = self.sampling_strategy
         return y_encoded
