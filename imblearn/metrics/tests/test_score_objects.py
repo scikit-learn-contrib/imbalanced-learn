@@ -8,6 +8,8 @@ from sklearn.datasets import make_blobs
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import make_scorer
 from sklearn.model_selection import GridSearchCV, train_test_split
+from sklearn.utils.fixes import parse_version
+from sklearn_compat._sklearn_compat import sklearn_version
 
 from imblearn.metrics import (
     geometric_mean_score,
@@ -17,6 +19,9 @@ from imblearn.metrics import (
 )
 
 R_TOL = 1e-2
+
+# `C` was renamed to `alpha` in scikit-learn 1.10.
+C_PARAM = "alpha" if sklearn_version >= parse_version("1.10") else "C"
 
 
 @pytest.fixture
@@ -41,7 +46,7 @@ def test_scorer_common_average(data, score, expected_score, average):
     scorer = make_scorer(score, pos_label=None, average=average)
     grid = GridSearchCV(
         LogisticRegression(),
-        param_grid={"C": [1, 10]},
+        param_grid={C_PARAM: [1, 10]},
         scoring=scorer,
         cv=3,
     )
@@ -69,7 +74,7 @@ def test_scorer_default_average(data, score, average, expected_score):
     scorer = make_scorer(score, pos_label=1, average=average)
     grid = GridSearchCV(
         LogisticRegression(),
-        param_grid={"C": [1, 10]},
+        param_grid={C_PARAM: [1, 10]},
         scoring=scorer,
         cv=3,
     )

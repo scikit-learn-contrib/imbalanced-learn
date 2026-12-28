@@ -17,5 +17,14 @@ Enhancements
 Compatibility
 .............
 
+- Compatibility with scikit-learn 1.10 and scipy 1.18. This includes support for
+  the `categorical_features` parameter in
+  :class:`~imblearn.ensemble.BalancedRandomForestClassifier`, forwarded to the
+  underlying trees as in scikit-learn 1.10.
+  :pr:`1265` by :user:`Guillaume Lemaitre <glemaitre>`.
+
+- Drop support for Python 3.10; the minimum supported Python version is now 3.11.
+  :pr:`1265` by :user:`Guillaume Lemaitre <glemaitre>`.
+
 Deprecations
 ............

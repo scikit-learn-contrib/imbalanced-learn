@@ -711,11 +711,10 @@ def test_pipeline_memory_transformer():
 
         # Check that cached_pipe and pipe yield identical results
         assert_array_equal(pipe.predict(X), cached_pipe_2.predict(X))
-        assert_array_equal(pipe.predict_proba(X), cached_pipe_2.predict_proba(X))
-        assert_array_equal(
-            pipe.predict_log_proba(X), cached_pipe_2.predict_log_proba(X)
-        )
-        assert_array_equal(pipe.score(X, y), cached_pipe_2.score(X, y))
+        # Separate fits may differ by a few ULPs depending on the BLAS implementation.
+        assert_allclose(pipe.predict_proba(X), cached_pipe_2.predict_proba(X))
+        assert_allclose(pipe.predict_log_proba(X), cached_pipe_2.predict_log_proba(X))
+        assert_allclose(pipe.score(X, y), cached_pipe_2.score(X, y))
         assert_array_equal(
             pipe.named_steps["transf"].means_,
             cached_pipe_2.named_steps["transf_2"].means_,
@@ -786,11 +785,10 @@ def test_pipeline_memory_sampler():
 
         # Check that cached_pipe and pipe yield identical results
         assert_array_equal(pipe.predict(X), cached_pipe_2.predict(X))
-        assert_array_equal(pipe.predict_proba(X), cached_pipe_2.predict_proba(X))
-        assert_array_equal(
-            pipe.predict_log_proba(X), cached_pipe_2.predict_log_proba(X)
-        )
-        assert_array_equal(pipe.score(X, y), cached_pipe_2.score(X, y))
+        # Separate fits may differ by a few ULPs depending on the BLAS implementation.
+        assert_allclose(pipe.predict_proba(X), cached_pipe_2.predict_proba(X))
+        assert_allclose(pipe.predict_log_proba(X), cached_pipe_2.predict_log_proba(X))
+        assert_allclose(pipe.score(X, y), cached_pipe_2.score(X, y))
         assert_array_equal(
             pipe.named_steps["transf"].means_,
             cached_pipe_2.named_steps["transf_2"].means_,
