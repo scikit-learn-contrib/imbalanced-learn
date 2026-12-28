@@ -4,7 +4,7 @@ from sklearn.datasets import make_classification
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import make_scorer, precision_score
 from sklearn.model_selection import cross_validate
-from sklearn.utils._testing import assert_allclose
+from sklearn.utils._testing import assert_allclose, assert_array_equal
 
 from imblearn.model_selection import InstanceHardnessCV
 
@@ -48,6 +48,19 @@ def test_default_params(data):
         LogisticRegression(), X, y, cv=ih_cv, scoring="precision"
     )
     assert_allclose(cv_result["test_score"], [0.625, 0.6, 0.625], atol=1e-6, rtol=1e-6)
+
+
+def test_column_vector_target(data):
+    """A single-column binary target should give the same folds as a 1d target."""
+    X, y = data
+    ih_cv = InstanceHardnessCV(estimator=LogisticRegression(), n_splits=3)
+    expected = list(ih_cv.split(X, y))
+    actual = list(ih_cv.split(X, y[:, np.newaxis]))
+
+    assert len(actual) == len(expected)
+    for (train, test), (expected_train, expected_test) in zip(actual, expected):
+        assert_array_equal(train, expected_train)
+        assert_array_equal(test, expected_test)
 
 
 @pytest.mark.parametrize("dtype_target", [None, object])

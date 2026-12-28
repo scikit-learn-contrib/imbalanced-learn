@@ -5,7 +5,7 @@ from sklearn.base import clone
 from sklearn.model_selection import LeaveOneGroupOut, cross_val_predict
 from sklearn.model_selection._split import BaseCrossValidator
 from sklearn.utils.multiclass import type_of_target
-from sklearn.utils.validation import _num_samples
+from sklearn.utils.validation import _num_samples, column_or_1d
 
 
 class InstanceHardnessCV(BaseCrossValidator):
@@ -80,10 +80,11 @@ class InstanceHardnessCV(BaseCrossValidator):
                 UserWarning,
             )
 
-        classes = np.unique(y)
         y_type = type_of_target(y)
         if y_type != "binary":
             raise ValueError("InstanceHardnessCV only supports binary classification.")
+        y = column_or_1d(y)
+        classes = np.unique(y)
         if self.pos_label is None:
             pos_label = 1
         else:
