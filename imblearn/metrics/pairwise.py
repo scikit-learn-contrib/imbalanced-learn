@@ -88,9 +88,9 @@ class ValueDifferenceMetric(BaseEstimator):
 
     Notes
     -----
-    The input data `X` are expected to be encoded by an
-    :class:`~sklearn.preprocessing.OrdinalEncoder` and the data type is used
-    should be `np.int32`. If other data types are given, `X` will be converted
+    Category codes in `X` and `Y` must be non-negative integers representable
+    as `np.int32`. Integer-valued floats, such as those returned by
+    :class:`~sklearn.preprocessing.OrdinalEncoder`, are accepted and converted
     to `np.int32`.
 
     References
@@ -130,6 +130,20 @@ class ValueDifferenceMetric(BaseEstimator):
         self.k = k
         self.r = r
 
+    @staticmethod
+    def _check_category_codes(X):
+        X = check_array(X, ensure_non_negative=True)
+        if X.dtype == np.int32:
+            return X
+
+        # Check before casting so that fractions and large integers cannot
+        # silently become valid indices into the probability tables.
+        if X.max().item() > np.iinfo(np.int32).max or (
+            X.dtype.kind == "f" and np.any(X != np.trunc(X))
+        ):
+            raise ValueError("Expected integer category codes in the int32 range.")
+        return X.astype(np.int32, copy=False)
+
     @_fit_context(prefer_skip_nested_validation=True)
     def fit(self, X, y):
         """Compute the necessary statistics from the training set.
@@ -150,8 +164,8 @@ class ValueDifferenceMetric(BaseEstimator):
         """
         self._validate_params()
         check_consistent_length(X, y)
-        X, y = validate_data(self, X=X, y=y, reset=True, dtype=np.int32)
-        X = check_array(X, ensure_non_negative=True)
+        X, y = validate_data(self, X=X, y=y, reset=True)
+        X = self._check_category_codes(X)
 
         if isinstance(self.n_categories, str) and self.n_categories == "auto":
             # categories are expected to be encoded from 0 to n_categories - 1
@@ -210,11 +224,11 @@ class ValueDifferenceMetric(BaseEstimator):
             The VDM pairwise distance.
         """
         check_is_fitted(self)
-        X = check_array(X, ensure_non_negative=True, dtype=np.int32)
+        X = self._check_category_codes(X)
         n_samples_X = X.shape[0]
 
         if Y is not None:
-            Y = check_array(Y, ensure_non_negative=True, dtype=np.int32)
+            Y = self._check_category_codes(Y)
             n_samples_Y = Y.shape[0]
         else:
             n_samples_Y = n_samples_X
