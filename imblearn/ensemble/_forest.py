@@ -55,6 +55,7 @@ def _local_parallel_build_trees(
     n_samples_bootstrap=None,
     forest=None,
     missing_values_in_feature_mask=None,
+    categorical_counts=None,
 ):
     # resample before to fit the tree
     X_resampled, y_resampled = sampler.fit_resample(X, y)
@@ -79,6 +80,8 @@ def _local_parallel_build_trees(
     params_parallel_build_trees["missing_values_in_feature_mask"] = (
         missing_values_in_feature_mask
     )
+    if sklearn_version >= parse_version("1.10"):
+        params_parallel_build_trees["categorical_counts"] = categorical_counts
 
     tree = _parallel_build_trees(**params_parallel_build_trees)
 
@@ -311,6 +314,16 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
            Only supported when scikit-learn >= 1.4 is installed. Otherwise, a
            `ValueError` is raised.
 
+    categorical_features : array-like of {{bool, int, str}} of shape (n_features,) \
+            or shape (n_categorical_features,), or "from_dtype", default=None
+        Indicates which features are treated as categorical, and forwarded to the
+        trees of the forest. See
+        :class:`~sklearn.ensemble.RandomForestClassifier` for the details.
+
+        .. versionadded:: 0.15
+           Only supported when scikit-learn >= 1.10 is installed. Otherwise, a
+           `ValueError` is raised.
+
     Attributes
     ----------
     estimator_ : :class:`~sklearn.tree.DecisionTreeClassifier` instance
@@ -349,6 +362,12 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
         names that are all strings.
 
         .. versionadded:: 0.9
+
+    is_categorical_ : ndarray of shape (n_features,) or None
+        Boolean mask indicating which features are treated as categorical. ``None``
+        if no categorical features are used.
+
+        .. versionadded:: 0.15
 
     n_outputs_ : int
         The number of outputs when ``fit`` is performed.
@@ -423,6 +442,12 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
             "replacement": ["boolean", Hidden(StrOptions({"warn"}))],
         }
     )
+    # `categorical_features` was added to the forests in scikit-learn 1.10 and our
+    # trees are fitted the same way, so it is supported there. Before 1.10, we only
+    # declare it so that `get_params` stays consistent, and `fit` raises if used.
+    _parameter_constraints.setdefault(
+        "categorical_features", [None, "array-like", StrOptions({"from_dtype"})]
+    )
 
     def __init__(
         self,
@@ -448,6 +473,7 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
         ccp_alpha=0.0,
         max_samples=None,
         monotonic_cst=None,
+        categorical_features=None,
     ):
         params_random_forest = {
             "criterion": criterion,
@@ -470,9 +496,13 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
             "max_samples": max_samples,
             "monotonic_cst": monotonic_cst,
         }
+        if sklearn_version >= parse_version("1.10"):
+            params_random_forest["categorical_features"] = categorical_features
 
         super().__init__(**params_random_forest)
 
+        # set unconditionally such that `get_params` exposes it on all versions
+        self.categorical_features = categorical_features
         self.sampling_strategy = sampling_strategy
         self.replacement = replacement
 
@@ -536,15 +566,61 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
         if issparse(y):
             raise ValueError("sparse multilabel-indicator for y is not supported.")
 
-        X, y = validate_data(
-            self,
-            X=X,
-            y=y,
-            multi_output=True,
-            accept_sparse="csc",
-            dtype=DTYPE,
-            ensure_all_finite=False,
-        )
+        if sklearn_version >= parse_version("1.10"):
+            from sklearn.tree._classes import _check_categorical_features
+
+            self.is_categorical_ = _check_categorical_features(
+                X, self.categorical_features
+            )
+            has_categorical = self.is_categorical_ is not None
+        else:
+            if self.categorical_features is not None:
+                raise ValueError(
+                    "`categorical_features` requires scikit-learn >= 1.10. Got "
+                    f"scikit-learn {sklearn_version}."
+                )
+            has_categorical = False
+
+        if has_categorical:
+            if issparse(X):
+                raise NotImplementedError(
+                    "Categorical features not supported with sparse inputs"
+                )
+            if self.warm_start and getattr(self, "estimators_", None):
+                raise ValueError(
+                    "warm_start is not supported with categorical features. "
+                    "Refitting would re-encode categories and invalidate splits "
+                    "learned by trees from earlier iterations."
+                )
+            # keep the feature names of the original input: encoding X below turns it
+            # into a plain array without names.
+            validate_data(
+                self, X=X, y=y, multi_output=True, reset=True, skip_check_array=True
+            )
+            X = self._preprocess_X(X, reset=True)
+            X, y = validate_data(
+                self,
+                X=X,
+                y=y,
+                multi_output=True,
+                dtype=DTYPE,
+                ensure_all_finite=False,
+                reset=False,
+            )
+        else:
+            self.is_categorical_ = None
+            self._preprocessor = None
+            self._categorical_encoder = None
+            self._categorical_counts = None
+            X, y = validate_data(
+                self,
+                X=X,
+                y=y,
+                multi_output=True,
+                accept_sparse="csc",
+                dtype=DTYPE,
+                ensure_all_finite=False,
+            )
 
         # _compute_missing_values_in_feature_mask checks if X has missing values and
         # will raise an error if the underlying tree base estimator can't handle
@@ -667,6 +743,12 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
                 trees.append(tree)
                 samplers.append(sampler)
 
+            if has_categorical:
+                # trees get the resolved boolean mask: X is already encoded, so the
+                # original `categorical_features` spelling cannot be resolved anymore.
+                for tree in trees:
+                    tree.set_params(categorical_features=self.is_categorical_)
+
             # Parallel loop: we prefer the threading backend as the Cython code
             # for fitting the trees is internally releasing the Python GIL
             # making threading more efficient than multiprocessing in
@@ -692,6 +774,7 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
                     n_samples_bootstrap=n_samples_bootstrap,
                     forest=self,
                     missing_values_in_feature_mask=missing_values_in_feature_mask,
+                    categorical_counts=self._categorical_counts,
                 )
                 for i, (s, t) in enumerate(zip(samplers, trees))
             )

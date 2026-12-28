@@ -7,7 +7,7 @@ Getting Started
 Prerequisites
 =============
 
-.. |PythonMinVersion| replace:: 3.10
+.. |PythonMinVersion| replace:: 3.11
 .. |NumPyMinVersion| replace:: 1.25.2
 .. |SciPyMinVersion| replace:: 1.11.4
 .. |ScikitLearnMinVersion| replace:: 1.4.2
