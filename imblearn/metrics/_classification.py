@@ -893,7 +893,9 @@ def classification_report_imbalanced(
         Estimated targets as returned by a classifier.
 
     labels : array-like of shape (n_labels,), default=None
-        Optional list of label indices to include in the report.
+        Optional list of label indices to include in the report. If the total
+        support of the selected labels is zero, the summary uses unweighted
+        means of the per-class scores.
 
     target_names : list of str of shape (n_labels,), default=None
         Optional display names matching the labels (same order).
@@ -1045,24 +1047,20 @@ def classification_report_imbalanced(
 
     report += "\n"
 
-    # compute averages
+    # Fall back to the unweighted mean when no requested label has support,
+    # as in scikit-learn's classification_report.
+    total_support = np.sum(support)
+    weights = support if total_support else None
     values = [last_line_heading]
-    for score_name, score_value in zip(
-        headers[1:-1],
-        [
-            np.average(precision, weights=support),
-            np.average(recall, weights=support),
-            np.average(specificity, weights=support),
-            np.average(f1, weights=support),
-            np.average(geo_mean, weights=support),
-            np.average(iba, weights=support),
-        ],
+    for score_name, scores in zip(
+        headers[1:-1], [precision, recall, specificity, f1, geo_mean, iba]
     ):
+        score_value = np.average(scores, weights=weights)
         values += ["{0:0.{1}f}".format(score_value, digits)]
         report_dict[f"avg_{score_name}"] = score_value
-    values += [f"{np.sum(support)}"]
+    values += [f"{total_support}"]
     report += fmt % tuple(values)
-    report_dict["total_support"] = np.sum(support)
+    report_dict["total_support"] = total_support
 
     if output_dict:
         return report_dict

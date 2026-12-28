@@ -11,6 +11,11 @@ Changelog
 Bug fixes
 .........
 
+- :func:`~imblearn.metrics.classification_report_imbalanced` now reports
+  unweighted averages when the selected labels have zero total support
+  instead of raising a ``ZeroDivisionError``.
+  :pr:`1267` by :user:`porply1 <porply1>`.
+
 Enhancements
 ............
 
