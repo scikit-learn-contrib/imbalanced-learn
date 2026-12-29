@@ -1,7 +1,10 @@
 import numpy as np
 import pytest
+from scipy import sparse
+from sklearn import config_context
 from sklearn.cluster import KMeans, MiniBatchKMeans
 from sklearn.datasets import make_classification
+from sklearn.metrics import pairwise, pairwise_distances
 from sklearn.neighbors import NearestNeighbors
 from sklearn.utils._testing import assert_allclose, assert_array_equal
 
@@ -106,3 +109,27 @@ def test_sample_kmeans_density_estimation(density_exponent, cluster_balance_thre
         cluster_balance_threshold=cluster_balance_threshold,
     )
     smote.fit_resample(X, y)
+
+
+@pytest.mark.parametrize("as_sparse", [False, True])
+def test_cluster_sparsity_respects_working_memory(as_sparse, monkeypatch):
+    X = np.random.RandomState(42).normal(size=(400, 5))
+    X[1] = X[0]  # Off-diagonal zeros still contribute to the denominator.
+    distances = pairwise_distances(X)
+    expected = (distances.sum() / (400 * 399)) ** 2 / 400
+    if as_sparse:
+        X = sparse.csr_matrix(X)
+
+    block_sizes = []
+
+    def record_distances(X, *args, **kwargs):
+        block_sizes.append(X.shape[0])
+        return pairwise_distances(X, *args, **kwargs)
+
+    monkeypatch.setattr(pairwise, "pairwise_distances", record_distances)
+    with config_context(working_memory=1):
+        actual = KMeansSMOTE(density_exponent=2)._find_cluster_sparsity(X)
+
+    assert_allclose(actual, expected)
+    assert len(block_sizes) > 1
+    assert sum(block_sizes) == X.shape[0]
