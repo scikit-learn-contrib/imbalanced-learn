@@ -12,7 +12,7 @@ import numpy as np
 from scipy import sparse
 from sklearn.base import clone
 from sklearn.cluster import MiniBatchKMeans
-from sklearn.metrics import pairwise_distances
+from sklearn.metrics import pairwise_distances_chunked
 from sklearn.utils import _safe_indexing
 from sklearn.utils._param_validation import HasMethods, Interval, StrOptions
 
@@ -199,15 +199,16 @@ class KMeansSMOTE(BaseSMOTE):
 
     def _find_cluster_sparsity(self, X):
         """Compute the cluster sparsity."""
-        euclidean_distances = pairwise_distances(
-            X, metric="euclidean", n_jobs=self.n_jobs
+        # Reduce each block before requesting the next one. For a self
+        # comparison scikit-learn zeros the Euclidean diagonal in each block.
+        row_sums = pairwise_distances_chunked(
+            X,
+            metric="euclidean",
+            n_jobs=self.n_jobs,
+            reduce_func=lambda distances, start: distances.sum(axis=1, dtype=np.float64),
         )
-        # negate diagonal elements
-        for ind in range(X.shape[0]):
-            euclidean_distances[ind, ind] = 0
-
-        non_diag_elements = (X.shape[0] ** 2) - X.shape[0]
-        mean_distance = euclidean_distances.sum() / non_diag_elements
+        non_diag_elements = X.shape[0] * (X.shape[0] - 1)
+        mean_distance = sum(block.sum() for block in row_sums) / non_diag_elements
         exponent = (
             math.log(X.shape[0], 1.6) ** 1.8 * 0.16
             if self.density_exponent == "auto"
