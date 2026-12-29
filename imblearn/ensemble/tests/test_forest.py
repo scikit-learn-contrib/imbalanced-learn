@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 from sklearn.datasets import make_classification
+from sklearn.ensemble import _forest
 from sklearn.model_selection import GridSearchCV, train_test_split
 from sklearn.utils._testing import assert_allclose, assert_array_equal
 from sklearn.utils.fixes import parse_version
@@ -86,6 +87,69 @@ def test_balanced_random_forest_attributes(imbalanced_dataset):
         y_pred = brf.estimators_[idx].fit(X_res, y_res).predict_proba(X)
         y_pred_2 = brf.pipelines_[idx].fit(X, y).predict_proba(X)
         assert_array_equal(y_pred, y_pred_2)
+
+
+@pytest.mark.parametrize(
+    "bootstrap, max_samples, weighted",
+    [(False, None, False), (True, None, False), (True, 0.25, False), (True, 25, True)],
+)
+def test_estimators_samples(monkeypatch, bootstrap, max_samples, weighted):
+    X = np.arange(200).reshape(-1, 1)
+    y = np.repeat([0, 1], [160, 40])
+    weights = np.linspace(0.1, 1.9, len(y)) if weighted else None
+    forest = BalancedRandomForestClassifier(
+        n_estimators=3,
+        random_state=0,
+        bootstrap=bootstrap,
+        max_samples=max_samples,
+        class_weight={0: 1, 1: 2} if weighted else None,
+        replacement=True,
+        n_jobs=1,
+    )
+
+    # Record the actual bootstrap draws during fitting, independently of replay.
+    draws = []
+    generate = _forest._generate_sample_indices
+
+    def record_draw(*args, **kwargs):
+        indices = generate(*args, **kwargs)
+        draws.append(indices.copy())
+        return indices
+
+    with monkeypatch.context() as m:
+        m.setattr(_forest, "_generate_sample_indices", record_draw)
+        forest.fit(X, y, sample_weight=weights)
+
+    samples = forest.estimators_samples_
+    assert len(samples) == forest.n_estimators
+    for i, sampler in enumerate(forest.samplers_):
+        rows = sampler.sample_indices_
+        expected = rows[draws[i]] if bootstrap else rows
+        assert_array_equal(samples[i], expected)
+
+    # The returned arrays must not expose the fitted samplers' internal state.
+    samples[0][:] = -1
+    assert np.all(forest.estimators_samples_[0] >= 0)
+
+
+def test_estimators_samples_warm_start():
+    X = np.arange(200).reshape(-1, 1)
+    y = np.repeat([0, 1], [160, 40])
+    weights = np.linspace(0.1, 1.9, len(y))
+    forest = BalancedRandomForestClassifier(
+        n_estimators=2, random_state=42, bootstrap=True, max_samples=30, warm_start=True
+    )
+    forest.fit(X, y, sample_weight=weights)
+    first = forest.estimators_samples_
+
+    weights[:] = 1
+    forest.set_params(n_estimators=4, max_samples=20).fit(X, y)
+    samples = forest.estimators_samples_
+    assert [len(rows) for rows in samples] == [30, 30, 20, 20]
+    assert_array_equal(samples[:2], first)
+
+    forest.set_params(warm_start=False, n_estimators=1).fit(X, y)
+    assert [len(rows) for rows in forest.estimators_samples_] == [20]
 
 
 def test_balanced_random_forest_sample_weight(imbalanced_dataset):

@@ -11,6 +11,10 @@ Changelog
 Bug fixes
 .........
 
+- Fix ``estimators_samples_`` in :class:`~imblearn.ensemble.BalancedRandomForestClassifier`
+  to return original row indices after under-sampling and optional bootstrapping.
+  :pr:`1261` by :user:`Sagar Nagpure <Sagar-Nagpure>`.
+
 Enhancements
 ............
 
