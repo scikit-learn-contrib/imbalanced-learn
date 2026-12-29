@@ -14,6 +14,10 @@ Bug fixes
 Enhancements
 ............
 
+- :class:`~imblearn.metrics.pairwise.ValueDifferenceMetric` now reuses distances
+  between repeated categories when both inputs have more rows than categories.
+  :pr:`1273` by :user:`linhongyu510`.
+
 Compatibility
 .............
 
