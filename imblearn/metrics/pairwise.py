@@ -221,9 +221,19 @@ class ValueDifferenceMetric(BaseEstimator):
 
         distance = np.zeros(shape=(n_samples_X, n_samples_Y), dtype=np.float64)
         for feature_idx in range(self.n_features_in_):
-            proba_feature_X = self.proba_per_class_[feature_idx][X[:, feature_idx]]
+            proba = self.proba_per_class_[feature_idx]
+            if len(proba) < min(n_samples_X, n_samples_Y):
+                # Repeated categories share the same class probabilities. Compute
+                # each category pair once when this makes the distance table smaller.
+                table = cdist(proba, proba, metric="minkowski", p=self.k) ** self.r
+                x_codes = X[:, feature_idx]
+                y_codes = x_codes if Y is None else Y[:, feature_idx]
+                distance += table[x_codes[:, None], y_codes]
+                continue
+
+            proba_feature_X = proba[X[:, feature_idx]]
             if Y is not None:
-                proba_feature_Y = self.proba_per_class_[feature_idx][Y[:, feature_idx]]
+                proba_feature_Y = proba[Y[:, feature_idx]]
             else:
                 proba_feature_Y = proba_feature_X
             distance += (

@@ -170,3 +170,19 @@ def test_value_difference_value_unfitted(data):
 
     with pytest.raises(NotFittedError):
         ValueDifferenceMetric().pairwise(X_encoded)
+
+
+@pytest.mark.parametrize("k, r", [(1, 2), (2, 1)])
+def test_value_difference_metric_repeated_categories(k, r):
+    # The first feature has fewer categories than either query set. The
+    # second has more, including two categories absent during fitting.
+    X = np.array([[1, 0], [0, 2], [1, 4], [1, 2], [0, 3], [0, 0]])
+    y = np.array([0, 1, 0, 1, 1, 2])
+    vdm = ValueDifferenceMetric(n_categories=[2, 6], k=k, r=r).fit(X, y)
+
+    Y = np.array([[0, 5], [1, 0], [0, 1], [1, 0]])
+    # A single-row call uses the sample-wise path for every feature.
+    expected = np.vstack([vdm.pairwise(row[None, :], Y) for row in X])
+    np.testing.assert_allclose(vdm.pairwise(X, Y), expected)
+    np.testing.assert_allclose(vdm.pairwise(Y, X), expected.T)
+    np.testing.assert_allclose(vdm.pairwise(Y), vdm.pairwise(Y, Y))
