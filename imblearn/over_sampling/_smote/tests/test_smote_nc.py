@@ -407,7 +407,7 @@ def test_smote_nc_categorical_features_auto_error():
             "C": ["a", "b", "c"] * 3 + ["a"],
         }
     )
-    y = np.array([0] * 70 + [1] * 30)
+    y = np.array([0] * 7 + [1] * 3)
     smote = SMOTENC(categorical_features="auto", random_state=0)
 
     with pytest.raises(ValueError, match="the input data should be a pandas.DataFrame"):
