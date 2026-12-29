@@ -144,9 +144,9 @@ class TomekLinks(BaseCleaningSampler):
 
     def _fit_resample(self, X, y):
         # Find the nearest neighbour of every point
-        nn = NearestNeighbors(n_neighbors=2, n_jobs=self.n_jobs)
+        nn = NearestNeighbors(n_neighbors=1, n_jobs=self.n_jobs)
         nn.fit(X)
-        nns = nn.kneighbors(X, return_distance=False)[:, 1]
+        nns = nn.kneighbors(return_distance=False)[:, 0]
 
         links = self.is_tomek(y, nns, self.sampling_strategy_)
         self.sample_indices_ = np.flatnonzero(np.logical_not(links))

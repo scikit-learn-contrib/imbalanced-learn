@@ -73,6 +73,21 @@ def test_tl_fit_resample():
 
 
 @pytest.mark.parametrize(
+    "sampling_strategy, expected_indices", [("auto", [0, 2, 3]), ("all", [2, 3])]
+)
+def test_tomek_links_with_duplicate_samples(sampling_strategy, expected_indices):
+    # The first two rows are each other's only nearest neighbor.
+    X = np.array([[0], [0], [10], [11]])
+    y = np.array([0, 1, 1, 1])
+    sampler = TomekLinks(sampling_strategy=sampling_strategy)
+    X_resampled, y_resampled = sampler.fit_resample(X, y)
+
+    assert_array_equal(sampler.sample_indices_, expected_indices)
+    assert_array_equal(X_resampled, X[expected_indices])
+    assert_array_equal(y_resampled, y[expected_indices])
+
+
+@pytest.mark.parametrize(
     "sampling_strategy", ["auto", "majority", "not minority", "not majority", "all"]
 )
 def test_tomek_links_strings(sampling_strategy):
