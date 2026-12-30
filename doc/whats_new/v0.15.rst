@@ -11,6 +11,11 @@ Changelog
 Bug fixes
 .........
 
+- Fix :class:`~imblearn.over_sampling.SMOTENC` generating categories absent from
+  the class being oversampled when integer features cause fractional categorical
+  weights to be truncated.
+  :issue:`1278` by :user:`Bakul Ahmed <BakulBd>`.
+
 Enhancements
 ............
 

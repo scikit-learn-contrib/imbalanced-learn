@@ -207,6 +207,28 @@ def test_smotenc_preserve_dtype():
     assert y.dtype == y_res.dtype, "y dtype is not preserved"
 
 
+@pytest.mark.parametrize(
+    "container", [np.asarray, sparse.csr_matrix, sparse.csc_matrix]
+)
+def test_smotenc_integer_continuous_features(container):
+    """Check that integer continuous features do not lead to generating categories
+    unseen in the minority class.
+    """
+    # the majority class contains integers that cannot be represented as float64
+    continuous = [1, 2, 3] * 2 + [2**53 + 1] * 20
+    categorical = [1] * 6 + [2, 3] * 10
+    X = np.array([continuous, categorical], dtype=np.int64).T
+    y = np.array([0] * 6 + [1] * 20)
+
+    smote = SMOTENC(categorical_features=[1], random_state=0)
+    X_res, y_res = smote.fit_resample(container(X), y)
+
+    assert X_res.dtype == X.dtype
+    X_res = X_res.toarray() if sparse.issparse(X_res) else X_res
+    assert_array_equal(X_res[: len(X)], X)
+    assert_array_equal(X_res[y_res == 0, 1], 1)
+
+
 @pytest.mark.parametrize("categorical_features", [[True, True, True], [0, 1, 2]])
 def test_smotenc_raising_error_all_categorical(categorical_features):
     X, y = make_classification(
