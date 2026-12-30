@@ -56,6 +56,28 @@ estimator which can be easily used within a
 :class:`~imblearn.pipeline.Pipeline`:
 :ref:`sphx_glr_auto_examples_applications_plot_outlier_rejections.py`
 
+Sampling for PyTorch
+--------------------
+
+Use :class:`~imblearn.pytorch.BalancedSampler` with a PyTorch
+`DataLoader <https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader>`_
+to balance an epoch without changing the dataset. Install PyTorch separately.
+Split off the validation set first, then pass the training features and labels
+in the same order as the training dataset.
+
+By default, :class:`~imblearn.under_sampling.RandomUnderSampler` selects as
+many examples from each class as there are in the smallest class. The selected
+rows stay fixed across epochs and their order changes on each iteration.
+Individual batches may still have unequal class counts. Leave the loader's
+``shuffle`` option unset and use ``drop_last=False`` to keep every selected row.
+
+To keep all majority examples, pass
+:class:`~imblearn.over_sampling.RandomOverSampler` without smoothing.
+Methods such as :class:`~imblearn.over_sampling.SMOTE` create new feature
+vectors and require resampling before constructing the dataset.
+
+See :ref:`sphx_glr_auto_examples_applications_pytorch_balanced_sampler.py`.
+
 .. _generators:
 
 Custom generators

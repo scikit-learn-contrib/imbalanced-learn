@@ -23,6 +23,8 @@ model_selection
     Module which provides methods to split the dataset into training and test sets.
 over_sampling
     Module which provides methods to over-sample a dataset.
+pytorch
+    Module providing index-based sampling for PyTorch data loaders.
 tensorflow
     Module which provides custom generator, layers for deep learning using
     tensorflow.
@@ -110,6 +112,8 @@ else:
     # or keras
     keras = LazyLoader("keras", globals(), "imblearn.keras")
 
+    pytorch = LazyLoader("pytorch", globals(), "imblearn.pytorch")
+
     __all__ = [
         "combine",
         "ensemble",
@@ -118,6 +122,7 @@ else:
         "metrics",
         "model_selection",
         "over_sampling",
+        "pytorch",
         "tensorflow",
         "under_sampling",
         "utils",
