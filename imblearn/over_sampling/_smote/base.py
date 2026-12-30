@@ -650,6 +650,9 @@ class SMOTENC(SMOTE):
                 continue
             target_class_indices = np.flatnonzero(y == class_sample)
             X_class = _safe_indexing(X_encoded, target_class_indices)
+            if X_class.dtype.kind != "f":
+                # Integer storage would truncate fractional categorical weights.
+                X_class = X_class.astype(np.float64)
 
             _, var = csr_mean_variance_axis0(
                 X_class[:, : self.continuous_features_.size]
@@ -681,7 +684,7 @@ class SMOTENC(SMOTE):
             X_new, y_new = self._make_samples(
                 X_class, y.dtype, class_sample, X_class, nns, n_samples, 1.0
             )
-            X_resampled.append(X_new)
+            X_resampled.append(X_new.astype(X_encoded.dtype, copy=False))
             y_resampled.append(y_new)
 
         X_resampled = sparse.vstack(X_resampled, format=X_encoded.format)
