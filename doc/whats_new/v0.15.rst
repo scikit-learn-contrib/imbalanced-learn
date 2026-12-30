@@ -11,6 +11,10 @@ Changelog
 Bug fixes
 .........
 
+- Fix :class:`~imblearn.under_sampling.OneSidedSelection` raising a
+  `ValueError` when all samples of a targeted class are selected as seeds.
+  :pr:`1275` by :user:`ilyautov`.
+
 Enhancements
 ............
 
