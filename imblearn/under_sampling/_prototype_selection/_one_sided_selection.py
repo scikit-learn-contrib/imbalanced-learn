@@ -176,18 +176,16 @@ class OneSidedSelection(BaseCleaningSampler):
                 # sample from the current class.
                 C_x = _safe_indexing(X, C_indices)
                 C_y = _safe_indexing(y, C_indices)
-
-                # create the set S with removing the seed from S
-                # since that it will be added anyway
-                idx_maj_extracted = np.delete(idx_maj, sel_idx_maj, axis=0)
-                S_x = _safe_indexing(X, idx_maj_extracted)
-                S_y = _safe_indexing(y, idx_maj_extracted)
                 self.estimators_.append(clone(estimator).fit(C_x, C_y))
-                pred_S_y = self.estimators_[-1].predict(S_x)
 
-                S_misclassified_indices = np.flatnonzero(pred_S_y != S_y)
-                idx_tmp = idx_maj_extracted[S_misclassified_indices]
-                idx_under = np.concatenate((idx_under, idx_maj_sample, idx_tmp), axis=0)
+                # Keep the seeds and any misclassified samples from the remaining set.
+                idx_remaining = np.delete(idx_maj, sel_idx_maj)
+                if idx_remaining.size:
+                    S_x = _safe_indexing(X, idx_remaining)
+                    S_y = _safe_indexing(y, idx_remaining)
+                    pred_S_y = self.estimators_[-1].predict(S_x)
+                    idx_remaining = idx_remaining[pred_S_y != S_y]
+                idx_under = np.concatenate((idx_under, idx_maj_sample, idx_remaining))
             else:
                 idx_under = np.concatenate(
                     (idx_under, np.flatnonzero(y == target_class)), axis=0

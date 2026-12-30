@@ -98,6 +98,21 @@ def test_oss_with_object(n_neighbors):
     assert_array_equal(y_resampled, y_gt)
 
 
+def test_oss_all_majority_samples_are_seeds():
+    """Keep the fitted estimator and apply Tomek cleaning with no samples to predict."""
+    X = np.array([[0.0], [1.0], [4.0]])
+    y = np.array([0, 1, 1])
+    oss = OneSidedSelection(n_seeds_S=2, random_state=0)
+
+    X_resampled, y_resampled = oss.fit_resample(X, y)
+
+    # Both majority samples were drawn, but only index 1 forms a Tomek link.
+    assert_array_equal(oss.estimators_[0].classes_, [0, 1])
+    assert_array_equal(oss.sample_indices_, [0, 2])
+    assert_array_equal(X_resampled, X[[0, 2]])
+    assert_array_equal(y_resampled, y[[0, 2]])
+
+
 def test_one_sided_selection_multiclass():
     """Check the validity of the fitted attributes `estimators_`."""
     X, y = make_classification(
