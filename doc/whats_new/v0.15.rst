@@ -14,6 +14,10 @@ Bug fixes
 Enhancements
 ............
 
+- Add :class:`~imblearn.pytorch.BalancedSampler` to use index-based samplers
+  with PyTorch data loaders. The selected rows are shuffled each epoch.
+  :pr:`1277` by :user:`yunhemiao`.
+
 Compatibility
 .............
 

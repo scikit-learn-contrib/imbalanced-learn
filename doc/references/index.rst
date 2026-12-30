@@ -14,6 +14,7 @@ This is the full API documentation of the `imbalanced-learn` toolbox.
    combine
    ensemble
    keras
+   pytorch
    tensorflow
    miscellaneous
    pipeline
