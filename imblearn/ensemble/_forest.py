@@ -176,20 +176,19 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
         ``N``, ``N_t``, ``N_t_R`` and ``N_t_L`` all refer to the weighted sum,
         if ``sample_weight`` is passed.
 
-    bootstrap : bool, default=True
-        Whether bootstrap samples are used when building trees.
+    bootstrap : bool, default=False
+        Whether to draw a bootstrap sample after the internal sampler
+        has resampled the classes.
 
         .. versionchanged:: 0.13
-           The default of `bootstrap` will change from `True` to `False` in
-           version 0.13. Bootstrapping is already taken care by the internal
-           sampler using `replacement=True`. This implementation follows the
-           algorithm proposed in [1]_.
+           The default changed from `True` to `False`. The internal sampler
+           already draws samples with replacement by default.
 
     oob_score : bool, default=False
         Whether to use out-of-bag samples to estimate
         the generalization accuracy.
 
-    sampling_strategy : float, str, dict, callable, default="auto"
+    sampling_strategy : float, str, dict, callable, default="all"
         Sampling information to sample the data set.
 
         - When ``float``, it corresponds to the desired ratio of the number of
@@ -226,18 +225,16 @@ class BalancedRandomForestClassifier(RandomForestClassifier):
           correspond to the targeted classes. The values correspond to the
           desired number of samples for each class.
 
-        .. versionchanged:: 0.11
-           The default of `sampling_strategy` will change from `"auto"` to
-           `"all"` in version 0.13. This forces to use a bootstrap of the
+        .. versionchanged:: 0.13
+           The default changed from `"auto"` to `"all"` to include the
+           minority class in resampling.
+
+    replacement : bool, default=True
+        Whether the internal sampler draws samples with replacement.
+
+        .. versionchanged:: 0.13
+           The default changed from `False` to `True` to bootstrap the
            minority class as proposed in [1]_.
-
-    replacement : bool, default=False
-        Whether or not to sample randomly with replacement or not.
-
-        .. versionchanged:: 0.11
-           The default of `replacement` will change from `False` to `True` in
-           version 0.13. This forces to use a bootstrap of the
-           minority class and draw with replacement as proposed in [1]_.
 
     {n_jobs}
 
