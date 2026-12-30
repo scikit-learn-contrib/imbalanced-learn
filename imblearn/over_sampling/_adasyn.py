@@ -109,7 +109,7 @@ class ADASYN(BaseOverSampler):
     >>> ada = ADASYN(random_state=42)
     >>> X_res, y_res = ada.fit_resample(X, y)
     >>> print('Resampled dataset shape %s' % Counter(y_res))
-    Resampled dataset shape Counter({{0: 904, 1: 900}})
+    Resampled dataset shape Counter({{0: 900, 1: 900}})
     """
 
     _parameter_constraints: dict = {
@@ -156,8 +156,14 @@ class ADASYN(BaseOverSampler):
             # in multi-class would lead to slightly different results at the
             # cost of introducing a new parameter.
             n_neighbors = self.nn_.n_neighbors - 1
-            ratio_nn = np.sum(y[nns] != class_sample, axis=1) / n_neighbors
-            if not np.sum(ratio_nn):
+            # Number of neighbours belonging to another class, per sample.
+            # The common `n_neighbors` denominator of the usual ratio
+            # cancels out in the allocation below, so keep the raw counts:
+            # allocating in integers keeps ties exact, whereas float shares
+            # can break a tie through rounding (e.g. a share of 1.5 coming
+            # out as 1.5000000000000004 and winning an extra sample).
+            counts_nn = np.sum(y[nns] != class_sample, axis=1)
+            if not np.sum(counts_nn):
                 raise RuntimeError(
                     "Not any neigbours belong to the majority"
                     " class. This case will induce a NaN case"
@@ -165,14 +171,24 @@ class ADASYN(BaseOverSampler):
                     " suited for this specific dataset."
                     " Use SMOTE instead."
                 )
-            ratio_nn /= np.sum(ratio_nn)
-            n_samples_generate = np.rint(ratio_nn * n_samples).astype(int)
-            # rounding may cause new amount for n_samples
-            n_samples = np.sum(n_samples_generate)
-            if not n_samples:
-                raise ValueError(
-                    "No samples will be generated with the provided ratio settings."
-                )
+            # Allocate the samples to generate proportionally to `counts_nn`
+            # with the largest remainder method: floor each share, then give
+            # the remaining samples, one each, to the minority samples with
+            # the largest remainders. Rounding each share independently
+            # (e.g. with `np.rint`) would not guarantee the requested total:
+            # it can silently generate more or fewer samples, and when every
+            # share is below 0.5 all of them round to 0 and no sample would
+            # be generated at all. Ties in the remainders are broken by the
+            # original ordering (stable sort) to stay deterministic. The
+            # counts are bounded by `n_neighbors`, so the int64 product
+            # cannot overflow for any request that fits in memory.
+            n_samples_generate, remainders = np.divmod(
+                counts_nn.astype(np.int64) * n_samples, np.sum(counts_nn)
+            )
+            n_remaining = n_samples - np.sum(n_samples_generate)
+            if n_remaining > 0:
+                order = np.argsort(-remainders, kind="stable")
+                n_samples_generate[order[:n_remaining]] += 1
 
             # the nearest neighbors need to be fitted only on the current class
             # to find the class NN to generate new samples
