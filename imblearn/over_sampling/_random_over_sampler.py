@@ -225,11 +225,12 @@ class RandomOverSampler(BaseOverSampler):
                     X_class_scale = np.sqrt(X_class_variance, out=X_class_variance)
                 else:
                     X_class_scale = np.std(X[target_class_indices, :], axis=0)
-                smoothing_matrix = np.diagflat(
+                # Scale columns directly instead of allocating a diagonal matrix.
+                scale = (
                     self.shrinkage_[class_sample] * smoothing_constant * X_class_scale
                 )
                 X_new = random_state.randn(num_samples, n_features)
-                X_new = X_new.dot(smoothing_matrix) + X[bootstrap_indices, :]
+                X_new = X_new * scale + X[bootstrap_indices, :]
                 if sparse.issparse(X):
                     X_new = sparse.csr_matrix(X_new, dtype=X.dtype)
                 X_resampled.append(X_new)

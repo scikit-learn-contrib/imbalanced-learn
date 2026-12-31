@@ -205,6 +205,23 @@ def test_random_over_sampler_smoothed_bootstrap(X_type, data):
         assert hasattr(X_res, "loc")
 
 
+def test_smoothed_bootstrap_scales_features_without_diagonal_matrix(monkeypatch):
+    X = np.array([[0, 0], [1, 1], [2, 2], [1, 3], [3, 9]], dtype=float)
+    y = np.array([0, 0, 0, 1, 1])
+
+    def reject_diagonal(*args, **kwargs):
+        pytest.fail("A dense diagonal matrix needs quadratic space in n_features")
+
+    monkeypatch.setattr(np, "diagflat", reject_diagonal)
+    sampler = RandomOverSampler(shrinkage=0.5, random_state=0)
+    X_res, _ = sampler.fit_resample(X, y)
+
+    rng = np.random.RandomState(0)
+    index = rng.choice([3, 4], size=1)
+    noise = rng.randn(1, 2) * 0.5 * (1 / 5) ** (1 / 6) * np.array([1, 3])
+    assert_allclose(X_res[-1:], X[index] + noise)
+
+
 def test_random_over_sampler_equivalence_shrinkage(data):
     # check that a shrinkage factor of 0 is equivalent to not create a smoothed
     # bootstrap
