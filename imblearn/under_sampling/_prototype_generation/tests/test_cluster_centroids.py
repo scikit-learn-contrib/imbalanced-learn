@@ -85,6 +85,19 @@ def test_fit_resample_object():
     assert y_resampled.shape == (6,)
 
 
+@pytest.mark.parametrize("sparse_format", [sparse.csr_matrix, sparse.csc_matrix])
+def test_soft_voting_preserves_fractional_centroids(sparse_format):
+    X = sparse_format([[0, 1], [1, 0], [2, 5]])
+    y = np.array([0, 0, 1])
+    cc = ClusterCentroids(voting="soft", random_state=RND_SEED)
+
+    X_resampled, y_resampled = cc.fit_resample(X, y)
+
+    assert sparse.issparse(X_resampled)
+    np.testing.assert_allclose(X_resampled.toarray(), [[0.5, 0.5], [2, 5]])
+    np.testing.assert_array_equal(y_resampled, [0, 1])
+
+
 def test_fit_hard_voting():
     sampling_strategy = "auto"
     voting = "hard"
