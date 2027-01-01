@@ -165,7 +165,14 @@ class EditedNearestNeighbours(BaseCleaningSampler):
                 target_class_indices = np.flatnonzero(y == target_class)
                 X_class = _safe_indexing(X, target_class_indices)
                 y_class = _safe_indexing(y, target_class_indices)
-                nnhood_idx = self.nn_.kneighbors(X_class, return_distance=False)[:, 1:]
+                neighbors = self.nn_.kneighbors(X_class, return_distance=False)
+                # With duplicates, the query may not be the first neighbour.
+                # Replace it with the extra neighbour only if it is among the first k.
+                nnhood_idx = np.where(
+                    neighbors[:, :-1] == target_class_indices[:, None],
+                    neighbors[:, -1:],
+                    neighbors[:, :-1],
+                )
                 nnhood_label = y[nnhood_idx]
                 if self.kind_sel == "mode":
                     nnhood_label, _ = mode(nnhood_label, axis=1, keepdims=False)
