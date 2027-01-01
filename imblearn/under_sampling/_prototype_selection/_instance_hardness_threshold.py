@@ -178,6 +178,8 @@ class InstanceHardnessThreshold(BaseUnderSampler):
         for target_class in np.unique(y):
             if target_class in self.sampling_strategy_.keys():
                 n_samples = self.sampling_strategy_[target_class]
+                if n_samples == 0:
+                    continue
                 threshold = np.percentile(
                     probabilities[y == target_class],
                     (1.0 - (n_samples / target_stats[target_class])) * 100.0,

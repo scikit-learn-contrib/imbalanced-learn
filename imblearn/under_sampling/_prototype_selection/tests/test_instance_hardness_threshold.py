@@ -66,6 +66,21 @@ def test_iht_fit_resample_half():
     assert y_resampled.shape == (6,)
 
 
+def test_iht_zero_requested_samples():
+    X = np.arange(12).reshape(-1, 1)
+    y = np.repeat([0, 1, 2], [3, 6, 3])
+    iht = InstanceHardnessThreshold(
+        estimator=NB(), sampling_strategy={1: 0}, cv=3, random_state=RND_SEED
+    )
+
+    X_resampled, y_resampled = iht.fit_resample(X, y)
+
+    expected = np.flatnonzero(y != 1)
+    assert_array_equal(iht.sample_indices_, expected)
+    assert_array_equal(X_resampled, X[expected])
+    assert_array_equal(y_resampled, y[expected])
+
+
 def test_iht_fit_resample_class_obj():
     est = GradientBoostingClassifier(random_state=RND_SEED)
     iht = InstanceHardnessThreshold(estimator=est, random_state=RND_SEED)
