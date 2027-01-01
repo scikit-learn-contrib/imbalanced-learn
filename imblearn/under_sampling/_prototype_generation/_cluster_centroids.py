@@ -154,7 +154,7 @@ class ClusterCentroids(BaseUnderSampler):
             X_new = _safe_indexing(X, np.squeeze(indices))
         else:
             if sparse.issparse(X):
-                X_new = sparse.csr_matrix(centroids, dtype=X.dtype)
+                X_new = sparse.csr_matrix(centroids)
             else:
                 X_new = centroids
         y_new = np.array([target_class] * centroids.shape[0], dtype=y.dtype)
