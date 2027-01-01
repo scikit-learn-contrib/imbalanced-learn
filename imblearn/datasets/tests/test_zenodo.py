@@ -6,6 +6,7 @@ Skipped if datasets is not already downloaded to data_home.
 #          Christos Aridas
 # License: MIT
 
+import numpy as np
 import pytest
 from sklearn.utils._testing import SkipTest
 
@@ -90,9 +91,24 @@ def test_fetch_filter():
         (("rnf",), "is not a dataset available"),
         ((-1,), "dataset with the ID="),
         ((100,), "dataset with the ID="),
+        ((np.int64(28),), "dataset with the ID="),
         ((1.00,), "value in the tuple"),
     ],
 )
 def test_fetch_error(filter_data, err_msg):
     with pytest.raises(ValueError, match=err_msg):
         fetch_datasets(filter_data=filter_data)
+
+
+@pytest.mark.parametrize("dataset_id", [np.int32(1), np.uint64(1)])
+def test_fetch_numpy_integer_id(tmp_path, dataset_id):
+    cache = tmp_path / "zenodo"
+    cache.mkdir()
+    np.savez(cache / "x1data.npz", data=[[42]], label=[1])
+
+    datasets = fetch_datasets(
+        data_home=str(tmp_path), filter_data=(dataset_id,), download_if_missing=False
+    )
+
+    assert list(datasets) == ["ecoli"]
+    np.testing.assert_array_equal(datasets["ecoli"].data, [[42]])

@@ -47,6 +47,7 @@ import tarfile
 from collections import OrderedDict
 from inspect import signature
 from io import BytesIO
+from numbers import Integral
 from os import makedirs
 from os.path import isfile, join
 from urllib.request import urlopen
@@ -250,7 +251,7 @@ def fetch_datasets(
                     )
                 else:
                     filter_data_.append(it)
-            elif isinstance(it, int):
+            elif isinstance(it, Integral):
                 if it < 1 or it > 27:
                     raise ValueError(
                         f"The dataset with the ID={it} is not an "
