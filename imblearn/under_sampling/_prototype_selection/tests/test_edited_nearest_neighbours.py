@@ -4,6 +4,7 @@
 # License: MIT
 
 import numpy as np
+import pytest
 from sklearn.datasets import make_classification
 from sklearn.neighbors import NearestNeighbors
 from sklearn.utils._testing import assert_array_equal
@@ -118,6 +119,20 @@ def test_enn_fit_resample_with_nn_object():
     y_gt = np.array([0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2])
     assert_array_equal(X_resampled, X_gt)
     assert_array_equal(y_resampled, y_gt)
+
+
+@pytest.mark.parametrize("kind_sel", ["all", "mode"])
+def test_enn_excludes_self_with_duplicate_samples(kind_sel):
+    # The two identical samples are each other's nearest neighbour.
+    X = np.array([[0], [0], [10], [11]])
+    y = np.array([0, 1, 1, 1])
+    enn = EditedNearestNeighbours(
+        sampling_strategy="all", n_neighbors=1, kind_sel=kind_sel
+    )
+
+    enn.fit_resample(X, y)
+
+    assert_array_equal(enn.sample_indices_, [2, 3])
 
 
 def test_enn_check_kind_selection():
