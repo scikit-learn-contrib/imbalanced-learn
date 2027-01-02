@@ -67,8 +67,8 @@ for some benchmarks.
 
 Refer to the following documentation for instructions:
 
-- `Installation guide <https://intel.github.io/scikit-learn-intelex/installation.html>`_.
-- `Patching guide <https://intel.github.io/scikit-learn-intelex/what-is-patching.html>`_.
+- `Installation guide <https://uxlfoundation.github.io/scikit-learn-intelex/latest/installation.html>`_.
+- `Patching guide <https://uxlfoundation.github.io/scikit-learn-intelex/latest/patching.html>`_.
 
 From source available on GitHub
 -------------------------------
